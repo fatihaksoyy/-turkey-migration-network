@@ -1,0 +1,113 @@
+# Tahmin Modelleri ve Ablasyon (taslak)
+
+*Sorumlu: Ayşe Nur Çetin (R4). Durum: yöntem kısmı yazıldı; sonuçlar gerçek veri gelince doldurulacak (14–16 Ara). Köşeli parantezli `[...]` yerler boş.*
+
+## 1. Amaç
+
+Bu bölümde iki soruya yanıt arıyoruz. Birincisi, il çiftleri arasındaki yıllık göç akışı bir önceki yılın verisiyle ne kadar iyi tahmin edilebilir? İkincisi, ağ yapısından türetilen öznitelikler (merkezilikler, backbone, benzerlik, topluluklar) klasik gravity modelinin ve geçmiş akışın ötesinde bilgi taşıyor mu? İkinci soru, hocamızın "t−1 yılındaki kenar ağırlığı ağ metriklerini gölgelemesin; geçmiş akışlı ve geçmiş akışsız modelleri kıyaslayın" önerisine doğrudan karşılık geliyor.
+
+## 2. Veri ve öznitelik tablosu (C1)
+
+Her satır bir yıl (t) ve sıralı bir il çifti (i → j). 81 il için yılda 81 × 80 = 6.480 çift var. 2009–2025 hedef yılları için tablo yaklaşık 110 bin satırdan oluşuyor. Sıfır akışlar tabloda açıkça yer alıyor.
+
+**Hedefler**
+- `y_log = log(1 + w_t)`: akış düzeyi (naif, M0–M3).
+- `y_change = log(1 + w_t) − log(1 + w_{t−1})`: akıştaki değişim (M4). Tahmin, `log(1 + w_{t−1})` ile toplanarak düzey ölçeğine geri çevrilir. Böylece tüm modeller aynı ölçekte karşılaştırılır.
+
+**Öznitelik grupları.** Tümü t−1 yılından alınır; tek istisna, iki yıl önceki akış olan `lag2`.
+
+| Grup | Öznitelikler | Kaynak |
+|---|---|---|
+| Gravity | log nüfus (i, j), log mesafe, komşuluk, log kişi başı GSYH (i, j), NUTS-2 işsizlik (i, j), önceki yıl şok bayrağı | nodes.csv, distances.csv |
+| Ağ | i ve j için: giriş/çıkış gücü, net göç, PageRank, betweenness, closeness, backbone giriş/çıkış derecesi, backbone kümelenme katsayısı; çift için: backbone'da olma, kosinüs benzerliği, karşılıklılık, aynı Leiden topluluğu | node_metrics.csv, pair_metrics.csv (Ömer, Ramazan) |
+| Geçmiş akış | log(1 + w_{t−1}), log(1 + w_{t−2}), ters yöndeki akış log(1 + w_{t−1}(j → i)) | edges.csv |
+
+Ağ metriklerinin hangi graf üzerinde hesaplandığı ilgili bölümde anlatılıyor. Strength ve PageRank tam ağırlıklı ağdan, yol tabanlı metrikler disparity filter backbone'undan hesaplanıyor.
+
+**Önceki yıl şok bayrağı.** 2021 (t−1 = 2020, pandemi) ve 2024 (t−1 = 2023, deprem) için 1 değerini alır. Böylece model, gecikmeli özniteliklerin olağan dışı bir yıldan geldiğini bilir.
+
+**Veri sızıntısına karşı önlemler**
+- t yılının hiçbir bilgisi özniteliklere girmez. Tüm düğüm, çift ve ağ öznitelikleri t−1 ağından birleştirilir. Kodda `check_no_leakage` fonksiyonu gecikmeli akışın gerçekten t−1 yılına ait olduğunu doğrular.
+- Eksik değerler yalnızca eğitim yıllarının medyanıyla doldurulur (RF için; XGBoost eksik değeri kendisi işler).
+- Modellerde il veya çift kimliği öznitelik olarak kullanılmaz.
+- Deprem bayrakları modele girmez; yalnızca hata analizinde gruplama için kullanılır (C5, C6).
+
+## 3. Zaman bölmeleri
+
+| Aşama | Eğitim | Değerlendirme | Kullanım |
+|---|---|---|---|
+| Ayar | 2009–2020 | 2021–2022 (doğrulama) | Hiperparametre seçimi |
+| Yeniden eğitim | 2009–2022 | – | Seçilen parametrelerle |
+| Test | – | 2024–2025 | Raporlanan başarım |
+| Deprem yılı | – | 2023 | "Deprem olmasaydı" beklentisi (C5) |
+
+2023 hiçbir aşamada eğitime girmez. 2023 tahminleri, depremden önceki örüntülerle "beklenen" akışı verir; gözlenen ile beklenen arasındaki fark aşırı göçün temelidir (Paglino, 2024).
+
+## 4. Modeller ve ablasyon tasarımı (C3, C4)
+
+| Model | Öznitelikler | Hedef | Algoritma |
+|---|---|---|---|
+| Naif | ŵ_t = w_{t−1} | – | – |
+| M0 | Gravity | düzey | PPML (Poisson GLM), XGBoost, RF |
+| M1 | Gravity + ağ | düzey | XGBoost, RF |
+| M2 | Gravity + geçmiş akış | düzey | XGBoost, RF |
+| M3 | Gravity + ağ + geçmiş akış | düzey | XGBoost, RF |
+| M4 | Gravity + ağ | değişim | XGBoost, RF |
+
+**Ağın katkısı nasıl okunur?**
+- M1 ile M0: geçmiş akış yokken ağ öznitelikleri gravity'ye ne ekliyor?
+- M4 ile naif: akıştaki değişimi ağ yapısı açıklayabiliyor mu?
+- M3 ile M2: geçmiş akış zaten varken ağ hâlâ bir şey ekliyor mu? Hocamızın uyarısı tam olarak bu karşılaştırmayla ilgili.
+
+**Gravity tabanı.** Sıfır akışlar log-doğrusal OLS'yi yanlı hale getirdiği için taban model olarak PPML kullanılır (Santos Silva & Tenreyro yaklaşımı; statsmodels GLM Poisson). Ramazan'ın C2 gravity sonuçlarıyla çapraz kontrol edilecek.
+
+**Hiperparametre ayarı.**
+- XGBoost: ağaç derinliği {4, 6, 8} × öğrenme oranı {0,05; 0,1}; ağaç sayısı doğrulama hatasına göre erken durdurmayla belirlenir.
+- RF: yaprak başına en az örnek {2, 10} × öznitelik oranı {0,33; 0,6}; 300 ağaç.
+- Seçim ölçütü: doğrulama yıllarında log ölçekte RMSE.
+
+## 5. Değerlendirme metrikleri
+
+- **RMSE ve MAE**, log(1 + w) ölçeğinde: genel hata.
+- **CPC** (Common Part of Commuters), ham ölçekte: 2·Σ min(T, T̂) / (ΣT + ΣT̂). Akış tahmininde standart metrik; 1 değeri mükemmel tahmini gösterir.
+- **Spearman ρ**: yıl içinde çiftlerin sıralamasının ne kadar doğru tahmin edildiği (yılların ortalaması).
+- **En büyük %5 çiftte ham ölçekte MAE**: büyük akışlardaki mutlak hata (ör. İstanbul bağlantıları).
+
+## 6. Bulgular
+
+*[Gerçek veri gelince doldurulacak: ablasyon tablosu (test 2024–25), doğrulama skorları, SHAP grafikleri.]*
+
+Tablo X. Ablasyon sonuçları (test, 2024–2025)
+
+| Model | Algoritma | RMSE (log) | MAE (log) | CPC | Spearman ρ | En büyük %5 MAE |
+|---|---|---|---|---|---|---|
+| Naif | – | [..] | [..] | [..] | [..] | [..] |
+| M0 | PPML | [..] | | | | |
+| M0 | XGBoost | [..] | | | | |
+| M1 | XGBoost | [..] | | | | |
+| M2 | XGBoost | [..] | | | | |
+| M3 | XGBoost | [..] | | | | |
+| M4 | XGBoost | [..] | | | | |
+
+Şekil X. M1 ve M3 XGBoost modelleri için SHAP özet grafiği (test 2024–25).
+
+**Yorum için kontrol listesi**
+- [ ] Geçmiş akış (M2) naif tabanı geçebiliyor mu? Göç akışlarında w_{t−1} çok güçlü bir taban.
+- [ ] M3'te SHAP önem sıralamasında `lag1_log` baskın mı? Ağ öznitelikleri ikinci planda mı kalıyor? (Sahte veriyle yapılan denemede bu belirgin şekilde görüldü.)
+- [ ] M1 > M0 farkı anlamlı mı? Hangi ağ öznitelikleri öne çıkıyor (PageRank, backbone üyeliği, kosinüs benzerliği)?
+- [ ] 2024 test yılında (t−1 = 2023) hatalar büyüyor mu? Bu, Nazlı'nın C6 hata analizine bağlanacak.
+- [ ] Betweenness çoğu ilde 0 olduğu için önemi düşük çıkabilir (Ömer'in notu).
+
+## 7. Sınırlılıklar
+
+- Kayıt verisi gerçek taşınmayı tam yansıtmayabilir (adres güncellemeyen depremzedeler, geçici taşınma).
+- 2025 için GSYH henüz yayımlanmadığından bir yıl gecikmeli değer kullanılır. Zaten tüm öznitelikler t−1 yılından alınıyor.
+- Test dönemi yalnızca iki yıldan oluşuyor ve ikisi de deprem sonrası olağan dışı yıllar. Bu nedenle sonuçlar "normal" yıllara doğrudan genellenemez; doğrulama yıllarının (2021–22) skorları da birlikte raporlanmalı.
+
+## Kaynaklar (bu bölümde atıf yapılanlar)
+
+- Robinson, C., & Dilkina, B. (2018). A machine learning approach to modeling human migration. *COMPASS '18*.
+- Paglino, E. (2024). Excess migration after tropical storms. *Population and Environment*.
+- Santos Silva, J. M. C., & Tenreyro, S. (2006). The log of gravity. *The Review of Economics and Statistics*, 88(4), 641–658. *(Plan kaynakçasında yok; Nazlı'ya eklemesi söylenmeli.)*
+- Zipf, G. K. (1946). The P1P2/D hypothesis. *American Sociological Review*, 11(6).
+- Serrano, M. Á., Boguñá, M., & Vespignani, A. (2009). *PNAS*, 106(16).
