@@ -71,12 +71,23 @@ Başvuru belgesindeki tasarıma uygun olarak 2020 (pandemi) ve 2023 (deprem) şo
 - RF: yaprak başına en az örnek {2, 10} × öznitelik oranı {0,33; 0,6}; 300 ağaç.
 - Seçim ölçütü: doğrulama yıllarında log ölçekte RMSE.
 
+**Ham ölçeğe dönüş düzeltmesi.** XGBoost ve RF, log(1 + w) üzerinde eğitildiği için log ölçekte ortalamayı tahmin eder. Bu tahmin üstel fonksiyonla sayıya geri çevrildiğinde gerçek ortalamanın altında kalır (Jensen eşitsizliği; *retransformation bias*). Sahte veride bu etki, normal yıllarda bile toplamların %12–24 düşük çıkmasına yol açtı. Düzeltme için her modele doğrulama yıllarında (2021–22) bir çarpan hesaplanır:
+
+S = Σ(1 + w) / Σ exp(ŷ),  ŵ = S · exp(ŷ) − 1
+
+Bu, Duan'ın (1983) *smearing* tahmincisinin toplamlar üzerinden yazılmış biçimidir. Çarpan, doğrulama yıllarında tahmin edilen ve gözlenen toplamları eşitler. Eğitim yılları yerine doğrulama yılları kullanılır, çünkü ağaç modelleri eğitim yıllarına aşırı uyum gösterir ve orada hata olduğundan küçük görünür. PPML doğrudan sayıyı modellediği, naif taban da zaten bir sayı olduğu için bu ikisine düzeltme uygulanmaz.
+
+Düzeltilmiş sayı `predictions.csv` dosyasında `y_pred_flow` sütunundadır. Ham ölçekteki bütün hesaplar (CPC, en büyük %5 MAE, toplamlar, C5 aşırı göç) bu sütunla yapılır. Log ölçekteki metrikler (RMSE, MAE, R², Spearman) düzeltmeden etkilenmez. Düzeltilmeseydi 2023'teki "beklenen" akış düşük kalır ve aşırı göç olduğundan büyük görünürdü.
+
 ## 5. Değerlendirme metrikleri
 
 - **RMSE, MAE ve R²**, log(1 + w) ölçeğinde: genel hata ve açıklanan varyans oranı.
 - **CPC** (Common Part of Commuters), ham ölçekte: 2·Σ min(T, T̂) / (ΣT + ΣT̂). Akış tahmininde standart metrik; 1 değeri mükemmel tahmini gösterir.
 - **Spearman ρ**: yıl içinde çiftlerin sıralamasının ne kadar doğru tahmin edildiği (yılların ortalaması).
 - **En büyük %5 çiftte ham ölçekte MAE**: büyük akışlardaki mutlak hata (ör. İstanbul bağlantıları).
+- **Toplam oranı** (Σŵ / Σw): tahmin edilen toplamın gözlenen toplama oranı; ham ölçekteki yanlılığın kontrolü.
+
+Ham ölçekteki metrikler (CPC, en büyük %5 MAE, toplam oranı) düzeltilmiş sayı `y_pred_flow` ile hesaplanır.
 
 ## 6. Bulgular
 
@@ -112,6 +123,7 @@ Tablo X. Ablasyon sonuçları (test, 2024–2025)
 
 ## Kaynaklar (bu bölümde atıf yapılanlar)
 
+- Duan, N. (1983). Smearing estimate: A nonparametric retransformation method. *Journal of the American Statistical Association*, 78(383), 605–610. *(Plan kaynakçasında yok; Nazlı'ya eklemesi söylenmeli.)*
 - Robinson, C., & Dilkina, B. (2018). A machine learning approach to modeling human migration. *COMPASS '18*.
 - Paglino, E. (2024). Excess migration after tropical storms. *Population and Environment*.
 - Santos Silva, J. M. C., & Tenreyro, S. (2006). The log of gravity. *The Review of Economics and Statistics*, 88(4), 641–658. *(Plan kaynakçasında yok; Nazlı'ya eklemesi söylenmeli.)*

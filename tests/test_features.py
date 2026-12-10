@@ -10,7 +10,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from features import FEATURE_SETS, build_table, check_no_leakage  # noqa: E402
-from models import cpc, evaluate, frame, split_frames  # noqa: E402
+from models import (add_flow, cpc, evaluate, frame, smearing_factors,  # noqa: E402
+                    split_frames)
 
 
 def tiny():
@@ -59,10 +60,33 @@ def test_first_year_dropped_and_feature_sets_exist():
 
 
 def test_cpc():
-    y = np.log1p(np.array([10.0, 20.0, 30.0]))
+    y = np.array([10.0, 20.0, 30.0])
     assert np.isclose(cpc(y, y), 1.0)
     # T = (10, 20), T_hat = (20, 10): 2*(10+10) / (30+30) = 2/3
-    assert np.isclose(cpc(np.log1p([10.0, 20.0]), np.log1p([20.0, 10.0])), 2 / 3)
+    assert np.isclose(cpc(np.array([10.0, 20.0]), np.array([20.0, 10.0])), 2 / 3)
+
+
+def test_smearing_restores_totals():
+    # The model predicts the log-mean exactly; the truth scatters +-0.5 around
+    # it in log space, so exp(prediction) is too low on average (Jensen).
+    rng = np.random.default_rng(0)
+    base = np.log(rng.integers(50, 500, 2000).astype(float))
+    e = np.where(np.arange(2000) % 2, 0.5, -0.5)
+    rows = []
+    for split in ("val", "test"):
+        for algo in ("xgb", "ppml"):
+            rows.append(pd.DataFrame({"model_id": "M1", "algo": algo, "split": split,
+                                      "year": 2021, "y_true_log": base + e,
+                                      "y_pred_log": base}))
+    pred = pd.concat(rows, ignore_index=True)
+    s = smearing_factors(pred).set_index("algo")["smearing"]
+    assert np.isclose(s["xgb"], np.cosh(0.5), rtol=0.02)            # ~ mean(exp(e))
+    assert s["ppml"] == 1.0
+    out = add_flow(pred, smearing_factors(pred))
+    xgb = out[(out.algo == "xgb") & (out.split == "val")]
+    raw = np.clip(np.expm1(xgb["y_pred_log"]), 0, None)
+    assert xgb["y_pred_flow"].sum() > raw.sum()                     # corrected upward
+    assert abs(evaluate(xgb)["total_ratio"] - 1) < 0.01             # totals now match
 
 
 def test_r2_and_shock_splits():
