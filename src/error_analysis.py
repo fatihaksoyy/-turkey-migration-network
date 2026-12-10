@@ -79,6 +79,18 @@ def pick_algo(pred: pd.DataFrame, algo: str | None) -> pd.DataFrame:
     return pred[keep]
 
 
+def add_pred_flow(pred: pd.DataFrame) -> pd.DataFrame:
+    """Predicted flow on the raw scale, as column pred_flow.
+
+    Uses R4's calibrated y_pred_flow when predictions.csv has it (model-level
+    retransformation correction); otherwise expm1(y_pred_log), clipped at 0.
+    err_vs_val does not depend on this choice: a per-model factor cancels out."""
+    out = pred.copy()
+    raw = np.clip(np.expm1(out["y_pred_log"]), 0, None)
+    out["pred_flow"] = out["y_pred_flow"].fillna(raw) if "y_pred_flow" in out else raw
+    return out
+
+
 def period(df: pd.DataFrame) -> pd.Series:
     """test years keep their year; val years are pooled as the reference."""
     return np.where(df["split"] == "val", VAL_LABEL, df["year"].astype(str))
@@ -87,7 +99,7 @@ def period(df: pd.DataFrame) -> pd.Series:
 def summarise(g: pd.DataFrame) -> pd.Series:
     err = g["y_pred_log"] - g["y_true_log"]
     obs = np.expm1(g["y_true_log"]).sum()
-    prd = np.clip(np.expm1(g["y_pred_log"]), 0, None).sum()
+    prd = g["pred_flow"].sum()
     return pd.Series({
         "n": len(g),
         "bias_log": err.mean(),
@@ -104,7 +116,7 @@ def errors_by_group(pred: pd.DataFrame) -> pd.DataFrame:
     df = pred[pred["split"].isin(["val", "test"])].copy()
     df["period"] = period(df)
     keys = ["model_id", "algo", "period", "group"]
-    out = df.groupby(keys)[["y_true_log", "y_pred_log"]].apply(summarise).reset_index()
+    out = df.groupby(keys)[["y_true_log", "y_pred_log", "pred_flow"]].apply(summarise).reset_index()
     # Models fit on log1p under-predict raw totals even in normal years
     # (retransformation bias), so a raw total_err is compared with the same
     # model+group in 2021-22: err_vs_val = (1 + total_err) / (1 + val_err) - 1.
@@ -146,7 +158,7 @@ def return_by_province(pred: pd.DataFrame, provinces: pd.DataFrame) -> pd.DataFr
     df = pred[pred["split"].isin(["val", "test"]) & (pred["group"] == "donus")].copy()
     df["period"] = period(df)
     df["obs"] = np.expm1(df["y_true_log"])
-    df["pred"] = np.clip(np.expm1(df["y_pred_log"]), 0, None)
+    df["pred"] = df["pred_flow"]
     keys = ["model_id", "algo", "period", "dst_code"]
     out = df.groupby(keys)[["obs", "pred"]].sum().reset_index()
     out["total_err"] = out["pred"] / out["obs"] - 1
@@ -162,7 +174,7 @@ def top_pairs(pred: pd.DataFrame, provinces: pd.DataFrame, k=10) -> pd.DataFrame
     """Largest raw misses (pred - obs) per model, year and zone group."""
     df = pred[(pred["split"] == "test") & pred["group"].isin(["cikis", "donus"])].copy()
     df["obs"] = np.expm1(df["y_true_log"]).round()
-    df["pred"] = np.clip(np.expm1(df["y_pred_log"]), 0, None).round()
+    df["pred"] = df["pred_flow"].round()
     df["miss"] = df["pred"] - df["obs"]
     df["abs_miss"] = df["miss"].abs()
     names = provinces.set_index("code")["name"]
@@ -281,7 +293,7 @@ def main():
 
     provinces = pd.read_csv(args.provinces)
     pred = pick_algo(pd.read_csv(args.predictions), args.algo)
-    pred = add_groups(pred, provinces, "quake_ext_flag" if args.ext else "quake_flag")
+    pred = add_groups(add_pred_flow(pred), provinces, "quake_ext_flag" if args.ext else "quake_flag")
     sfx = "_ext" if args.ext else ""
     note = " (17 il)" if args.ext else ""
     if "fake" in str(args.predictions).lower() or args.fake:

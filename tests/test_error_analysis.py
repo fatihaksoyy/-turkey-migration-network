@@ -6,7 +6,8 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from error_analysis import add_groups, contrasts, errors_by_group, return_by_province  # noqa: E402
+from error_analysis import (add_groups, add_pred_flow, contrasts, errors_by_group,  # noqa: E402
+                            return_by_province)
 
 PROV = pd.DataFrame({"code": [1, 2, 3], "name": ["A", "B", "C"],
                      "quake_flag": [1, 0, 0], "quake_ext_flag": [1, 1, 0]})
@@ -16,7 +17,7 @@ def _pred(rows):
     df = pd.DataFrame(rows, columns=["model_id", "algo", "split", "year",
                                      "src_code", "dst_code", "obs", "pred"])
     df["y_true_log"], df["y_pred_log"] = np.log1p(df.pop("obs")), np.log1p(df.pop("pred"))
-    return df
+    return add_pred_flow(df)
 
 
 def test_groups():
@@ -66,7 +67,19 @@ def test_contrasts():
     assert np.isclose(con[("2024-2025", "M1")], 0.0)
 
 
+def test_pred_flow_column():
+    # calibrated y_pred_flow (x2) changes raw totals but not err_vs_val
+    rows = [("M1", "rf", "val", 2021, 2, 1, 100, 50), ("M1", "rf", "test", 2024, 2, 1, 100, 25)]
+    p = _pred(rows)
+    p2 = p.drop(columns="pred_flow").assign(y_pred_flow=lambda d: 2 * np.expm1(d["y_pred_log"]))
+    a = errors_by_group(add_groups(p, PROV)).set_index("period")
+    b = errors_by_group(add_groups(add_pred_flow(p2), PROV)).set_index("period")
+    assert np.isclose(a.loc["2024", "total_err"], -0.75) and np.isclose(b.loc["2024", "total_err"], -0.5)
+    assert np.isclose(a.loc["2024", "err_vs_val"], b.loc["2024", "err_vs_val"])  # -0.5 both
+
+
 if __name__ == "__main__":
+    test_pred_flow_column()
     test_groups()
     test_return_under_prediction()
     test_contrasts()
