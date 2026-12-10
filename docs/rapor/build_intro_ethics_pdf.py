@@ -3,59 +3,23 @@
 The text lives here; edit it and run:
   python docs/rapor/build_intro_ethics_pdf.py
 """
+import sys
 from pathlib import Path
 
-from reportlab.lib import colors
-from reportlab.lib.enums import TA_JUSTIFY
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.units import cm
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import ListFlowable, ListItem, Paragraph, SimpleDocTemplate, Spacer
+from reportlab.platypus import Spacer
+
+sys.path.insert(0, str(Path(__file__).parent))
+from pdf_style import P, build, bullets  # noqa: E402
 
 OUT = Path(__file__).with_name("intro_related_work_ethics.pdf")
-FONTS = Path("C:/Windows/Fonts")
-pdfmetrics.registerFont(TTFont("Arial", FONTS / "arial.ttf"))
-pdfmetrics.registerFont(TTFont("Arial-Bold", FONTS / "arialbd.ttf"))
-pdfmetrics.registerFont(TTFont("Arial-Italic", FONTS / "ariali.ttf"))
-pdfmetrics.registerFont(TTFont("Arial-BoldItalic", FONTS / "arialbi.ttf"))
-pdfmetrics.registerFontFamily("Arial", normal="Arial", bold="Arial-Bold",
-                              italic="Arial-Italic", boldItalic="Arial-BoldItalic")
-
-INK, MUTED, ACCENT = colors.HexColor("#191919"), colors.HexColor("#666666"), colors.HexColor("#1f3a5f")
-S = {
-    "title": ParagraphStyle("title", fontName="Arial-Bold", fontSize=16, leading=20, textColor=ACCENT),
-    "meta": ParagraphStyle("meta", fontName="Arial", fontSize=9.5, leading=13, textColor=MUTED),
-    "h1": ParagraphStyle("h1", fontName="Arial-Bold", fontSize=13, leading=17, textColor=ACCENT,
-                         spaceBefore=14, spaceAfter=6),
-    "h2": ParagraphStyle("h2", fontName="Arial-Bold", fontSize=11, leading=14, textColor=INK,
-                         spaceBefore=10, spaceAfter=4),
-    "body": ParagraphStyle("body", fontName="Arial", fontSize=10.5, leading=15, textColor=INK,
-                           alignment=TA_JUSTIFY, spaceAfter=7),
-    "ref": ParagraphStyle("ref", fontName="Arial", fontSize=9.5, leading=13, textColor=INK,
-                          leftIndent=14, firstLineIndent=-14, spaceAfter=5),
-    "note": ParagraphStyle("note", fontName="Arial-Italic", fontSize=9, leading=12, textColor=MUTED,
-                           spaceBefore=6),
-}
 
 V = "<super>*</super>"  # figure still to be checked against our own data
-
-
-def P(text, style="body"):
-    return Paragraph(text, S[style])
-
-
-def bullets(items):
-    return ListFlowable([ListItem(P(t), leftIndent=14, value="•") for t in items],
-                        bulletType="bullet", start="•", leftIndent=14, bulletFontName="Arial")
 
 
 story = [
     P("Interprovincial Migration in Türkiye: Introduction, Related Work and Ethics", "title"),
     Spacer(1, 4),
-    P("BLM4150 Introduction to Social Network Analysis · Group 5 · Fall 2026–2027<br/>"
-      "Section author: Nazlı Can Gürbüz · Draft of 10 December 2026", "meta"),
+    P("BLM4150 Introduction to Social Network Analysis · Group 5 · Fall 2026–2027", "meta"),
 
     # ------------------------------------------------------------------ 1
     P("1. Introduction", "h1"),
@@ -218,17 +182,6 @@ story = [
 ]
 
 
-def footer(canvas, doc):
-    canvas.saveState()
-    canvas.setFont("Arial", 8.5)
-    canvas.setFillColor(MUTED)
-    canvas.drawString(2.2 * cm, 1.3 * cm, "Group 5 · Introduction, Related Work and Ethics · Draft")
-    canvas.drawRightString(A4[0] - 2.2 * cm, 1.3 * cm, str(doc.page))
-    canvas.restoreState()
-
-
-SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=2.2 * cm, rightMargin=2.2 * cm,
-                  topMargin=2 * cm, bottomMargin=2 * cm,
-                  title="Introduction, Related Work and Ethics", author="Nazlı Can Gürbüz"
-                  ).build(story, onFirstPage=footer, onLaterPages=footer)
+build(OUT, story, "Group 5 · Introduction, Related Work and Ethics · Draft",
+      "Introduction, Related Work and Ethics")
 print("->", OUT)
