@@ -15,7 +15,7 @@ Ortak kurallar:
 | `data/edges.csv` | R1 → herkes | `year, src_code, dst_code, flow` | 6480 / yıl |
 | `data/provinces.csv` | R1 → herkes | `code, name, nuts1, nuts2, quake_flag, quake_ext_flag` | 81 |
 | `data/nodes.csv` | R1 → R3, R4 | `year, code, population, gdp_pc, gdp_imputed, unemployment` | 81 / yıl |
-| `data/distances.csv` | R1 → R3, R4 | `src_code, dst_code, dist_km` | 6480 |
+| `data/distances.csv` | R1 → R3, R4 | `src_code, dst_code, dist_km, adjacent` | 6480 |
 | `features/node_metrics.csv` | R2, R3 → R4, R5 | `year, code, in_str, out_str, net_mig, pagerank, betweenness, closeness, comm_leiden, comm_louvain_sym` | 81 / yıl |
 | `features/pair_metrics.csv` | R2 → R4 | `year, src_code, dst_code, in_backbone, cosine_sim, reciprocity` | 6480 / yıl |
 | `results/predictions.csv` | R4 → R5 | `model_id, algo, split, year, src_code, dst_code, y_true_log, y_pred_log, y_pred_flow` | — |
@@ -42,11 +42,14 @@ Ortak kurallar:
 ### distances.csv
 - KGM il merkezleri arası karayolu mesafesi (km), simetrik. KGM tablosu alınamazsa yedek olarak il merkezi
   koordinatlarından kuş uçuşu mesafe (`--haversine`) kullanılır; bu durumda raporda belirtilmelidir.
+- `adjacent` = 1: iki ilin kara sınırı ortak (gravity modelindeki komşuluk değişkeni; 198 komşu çift,
+  iki yönde 396 satır). Liste `src/common.py` içinde; il sınırı shapefile'ı ile `--shapefile` seçeneğiyle teyit edilir.
 
 ## Şema değişiklikleri
 | Tarih | Dosya | Değişiklik |
 |---|---|---|
 | 10 Ara 2026 | `results/predictions.csv` | `y_pred_flow` sütunu eklendi (gruba haber verildi) |
+| 11 Ara 2026 | `data/distances.csv` | `adjacent` sütunu eklendi (R4'ün `features.py`'si bekliyordu) |
 
 ### predictions.csv
 - `y_pred_flow`: ham ölçek düzeltmesi yapılmış tahmini kişi sayısı.
@@ -71,7 +74,8 @@ src/              betikler     tests/  sentetik veriyle testler
 pip install -r requirements.txt
 python src/make_provinces.py                              # provinces.csv
 python src/clean_edges.py "data/raw/medas/*"              # edges.csv  (A2)
-python src/build_distances.py --kgm data/raw/kgm/<dosya>  # distances.csv (A4)
+python src/build_distances.py --kgm data/raw/kgm/ilmesafe.xlsx   # distances.csv (A4)
+python src/build_nodes.py --population ... --gdp ... --unemployment ...  # nodes.csv (A3)
 python src/qc.py                                          # data/qc_report.md (A5)
 python tests/test_pipeline.py                             # betik testleri
 ```

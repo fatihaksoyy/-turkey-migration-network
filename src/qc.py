@@ -99,6 +99,23 @@ def check_side_files(rep: Report) -> None:
         rep.info("\n## distances.csv")
         rep.check(len(dist) == N_PAIRS and dist.dist_km.notna().all() and (dist.dist_km > 0).all(),
                   f"{N_PAIRS} çift, hepsi pozitif")
+        if "adjacent" in dist:
+            m = dist.merge(dist, left_on=["src_code", "dst_code"], right_on=["dst_code", "src_code"])
+            rep.check((m.adjacent_x == m.adjacent_y).all() and (m.dist_km_x == m.dist_km_y).all(),
+                      f"mesafe ve komşuluk simetrik ({int(dist.adjacent.sum()) // 2} komşu çift)")
+    n = DATA / "nodes.csv"
+    if n.exists():
+        nodes = pd.read_csv(n)
+        rep.info("\n## nodes.csv")
+        cols = ["year", "code", "population", "gdp_pc", "gdp_imputed", "unemployment"]
+        rep.check(list(nodes.columns) == cols, f"sütunlar {cols}")
+        rep.check((nodes.groupby("year").code.nunique() == 81).all() and not nodes.isna().any().any(),
+                  "her yıl 81 il, eksik değer yok")
+        tot = nodes.groupby("year").population.sum()
+        rep.check(tot.between(70e6, 90e6).all(), f"Türkiye nüfusu makul aralıkta ({tot.min():,.0f}–{tot.max():,.0f})")
+        rep.check(nodes.unemployment.between(0, 40).all(), "işsizlik oranı %0–40 aralığında")
+        imp = sorted(nodes.loc[nodes.gdp_imputed == 1, "year"].unique())
+        rep.info(f"GSYH taşınan yıllar: {imp or 'yok'}")
 
 
 def main() -> int:

@@ -145,10 +145,55 @@ def test_distances(tmp_path: Path) -> None:
     print("✓ KGM üçgen matris simetrik tamamlandı, haversine yedeği makul")
 
 
+def test_nodes(tmp_path: Path) -> None:
+    from common import provinces_df
+    prov = provinces_df()
+    years = list(range(2020, 2026))
+    pop = {(y, c): 100_000 + 1000 * c + y for y in years for c in CODES}
+    gdp = {(y, c): 50_000 + 500 * c + 10 * y for y in years[:-1] for c in CODES}  # 2025 yok
+    nuts = sorted(prov.nuts2.unique())
+    une = {(y, n): 5 + i / 10 + (y - 2020) for y in years[:-1] for i, n in enumerate(nuts)}  # 2025 yok
+
+    # nüfus: MEDAS uzun düzeni (yıl yalnızca bloğun ilk satırında, 'Adana-1' etiketleri)
+    rows = [["", "", "Toplam nüfus"]]
+    for y in years:
+        for i, c in enumerate(CODES):
+            rows.append([str(y) if i == 0 else "", f"{CODE_TO_NAME[c]}-{c}", pop[y, c]])
+    pd.DataFrame(rows).to_excel(tmp_path / "nufus.xlsx", header=False, index=False)
+    # GSYH: geniş düzen (yıllar sütunlarda), Türkçe binlik ayraç metin olarak
+    g = pd.DataFrame([[CODE_TO_NAME[c]] + [f"{gdp[y, c]:,}".replace(",", ".") for y in years[:-1]]
+                      for c in CODES], columns=["İl"] + years[:-1])
+    g.to_excel(tmp_path / "gsyh.xlsx", index=False)
+    # işsizlik: NUTS-2 düzeyi, 'TR62-Adana, Mersin' gibi etiketler
+    rows = [["Yıl", "İBBS-2", "İşsizlik oranı (%)"]]
+    for y in years[:-1]:
+        for i, n in enumerate(nuts):
+            rows.append([y if i == 0 else None, f"{n}-Bölge", str(une[y, n]).replace(".", ",")])
+    pd.DataFrame(rows).to_csv(tmp_path / "issizlik.csv", header=False, index=False, sep=";")
+
+    out = tmp_path / "nodes.csv"
+    r = subprocess.run([sys.executable, str(SRC / "build_nodes.py"),
+                        "--population", str(tmp_path / "nufus.xlsx"), "--gdp", str(tmp_path / "gsyh.xlsx"),
+                        "--unemployment", str(tmp_path / "issizlik.csv"), "--years", "2020-2025",
+                        "--out", str(out)], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stdout + r.stderr
+    n = pd.read_csv(out).merge(prov[["code", "nuts2"]], on="code")
+    assert list(n.columns[:6]) == ["year", "code", "population", "gdp_pc", "gdp_imputed", "unemployment"]
+    assert len(n) == 6 * 81
+    assert all(n.population == [pop[y, c] for y, c in zip(n.year, n.code)])
+    last = n[n.year == 2025]
+    assert (last.gdp_imputed == 1).all() and (n[n.year < 2025].gdp_imputed == 0).all()
+    assert all(last.gdp_pc.to_numpy() == [gdp[2024, c] for c in last.code])
+    assert all(n[n.year == 2022].unemployment.round(1).to_numpy() ==
+               [round(une[2022, k], 1) for k in n[n.year == 2022].nuts2])
+    print("✓ nodes.csv: uzun/geniş düzen, NUTS-2 işsizlik, 2025 GSYH taşıma doğru")
+
+
 if __name__ == "__main__":
     test_names()
     with tempfile.TemporaryDirectory() as d:
         test_edges(Path(d))
         test_medas_layout(Path(d))
         test_distances(Path(d))
+        test_nodes(Path(d))
     print("\nTüm testler geçti.")
