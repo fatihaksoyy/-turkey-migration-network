@@ -4,5 +4,5 @@ __pycache__/
 .venv/
 data/fake/
 features/fake/
-results/fake/
+results/fake*/
 figures/fake/

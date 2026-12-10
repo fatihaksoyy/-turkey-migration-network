@@ -10,7 +10,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from features import FEATURE_SETS, build_table, check_no_leakage  # noqa: E402
-from models import cpc  # noqa: E402
+from models import cpc, evaluate, frame, split_frames  # noqa: E402
 
 
 def tiny():
@@ -63,6 +63,23 @@ def test_cpc():
     assert np.isclose(cpc(y, y), 1.0)
     # T = (10, 20), T_hat = (20, 10): 2*(10+10) / (30+30) = 2/3
     assert np.isclose(cpc(np.log1p([10.0, 20.0]), np.log1p([20.0, 10.0])), 2 / 3)
+
+
+def test_r2_and_shock_splits():
+    df = pd.DataFrame({"year": [2024] * 4, "y_true_log": [1.0, 2.0, 3.0, 4.0],
+                       "y_pred_log": [1.0, 2.0, 3.0, 4.0]})
+    assert np.isclose(evaluate(df)["r2_log"], 1.0)
+    df["y_pred_log"] = 2.5                      # predicting the mean -> R² = 0
+    assert np.isclose(evaluate(df)["r2_log"], 0.0)
+
+    t = pd.DataFrame({"year": range(2019, 2026), "src_code": 1, "dst_code": 2,
+                      "y_log": 1.0, "lag1_log": 1.0})
+    va, early, late = split_frames(t, [2020, 2023])
+    assert list(va.year) == [2021, 2022] and list(early.year) == [2020]
+    assert list(late.year) == [2023, 2024, 2025]
+    f = frame("naive", "naive", late, late["lag1_log"])
+    assert list(f.split) == ["shock2023", "test", "test"]
+    assert list(frame("naive", "naive", early, early["lag1_log"]).split) == ["shock2020"]
 
 
 if __name__ == "__main__":

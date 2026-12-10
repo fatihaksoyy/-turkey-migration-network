@@ -1,11 +1,14 @@
 """C3 + C4 - XGBoost / RF / PPML flow prediction and the ablation study.
 
-Time splits (plan v3)
-  tune  : train <= 2020, validate on 2021-2022  -> hyperparameters
-  refit : train <= 2022 with the chosen hyperparameters
+Time splits (proposal document + plan v3)
+  tune  : train 2009-2019, validate on 2021-2022 -> hyperparameters
+  refit : train 2009-2019 + 2021-2022 with the chosen hyperparameters
   test  : 2024-2025                              (split = "test")
-  2023  : the earthquake year, predicted by the refit model as the
-          "no-earthquake" expectation for C5    (split = "shock2023")
+  2020 and 2023 are shock years and never training targets:
+  2020  : predicted by the tuning model (trained <= 2019)   (split = "shock2020")
+  2023  : predicted by the refit model, the "no-earthquake"
+          expectation for C5                                (split = "shock2023")
+  --include-2020 trains on 2020 like a normal year (sensitivity analysis).
 
 Models (features.FEATURE_SETS)
   naive : y_hat = log1p(w_{t-1})
@@ -18,7 +21,7 @@ Models (features.FEATURE_SETS)
 Outputs
   <out-dir>/predictions.csv  model_id, algo, split, year, src_code, dst_code,
                              y_true_log, y_pred_log           (-> Nazlı, C5/C6)
-  <out-dir>/ablation.csv     RMSE, MAE (log1p), CPC, Spearman, top-5% MAE
+  <out-dir>/ablation.csv     RMSE, MAE, R² (log1p), CPC, Spearman, top-5% MAE
   <out-dir>/best_params.json
   <fig-dir>/shap_<model>_xgb.png, <out-dir>/shap_importance.csv
 
@@ -37,6 +40,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
+from sklearn.metrics import r2_score
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -44,7 +48,9 @@ from features import FEATURE_SETS, KEY, TARGET  # noqa: E402
 
 VAL_YEARS = [2021, 2022]
 TEST_YEARS = [2024, 2025]
-SHOCK_YEAR = 2023
+# Never used as training targets (proposal: "2020 and 2023 treated as shock
+# years"). As t-1 inputs they stay: 2021 and 2024 rows carry prev_shock = 1.
+SHOCK_YEARS = [2020, 2023]
 SEED = 42
 
 
@@ -63,6 +69,7 @@ def evaluate(df: pd.DataFrame) -> dict:
     return {
         "rmse_log": float(np.sqrt(np.mean((yt - yp) ** 2))),
         "mae_log": float(np.mean(np.abs(yt - yp))),
+        "r2_log": float(r2_score(yt, yp)),
         "cpc": float(cpc(yt, yp)),
         "spearman": float(np.mean(rho)),
         "mae_top5_raw": float(np.mean(np.abs(raw_t[top] - np.expm1(yp[top])))),
@@ -132,71 +139,88 @@ def to_log(model_id, df, pred):
     return df["lag1_log"].to_numpy() + pred if TARGET[model_id] == "y_change" else pred
 
 
-def run_model(model_id, algo, table, tr, va, refit, xgb_grid, rf_grid):
-    """Tune on (tr, va), refit on `refit`. Returns val + test/2023 predictions."""
+def _predict(model_id, algo, m, prep, cols, df, fill):
+    if algo == "ppml":
+        import statsmodels.api as sm
+        return np.log1p(m.predict(sm.add_constant(df[cols].fillna(prep.med),
+                                                  has_constant="add")))
+    return to_log(model_id, df, m.predict(prep.X(df, fill)))
+
+
+def split_frames(table, shocks):
+    """Rows predicted by the tuning model (val + 2020) and by the refit model."""
+    va = table[table["year"].isin(VAL_YEARS)]
+    early = table[table["year"].isin([y for y in shocks if y < VAL_YEARS[0]])]
+    late = table[table["year"].isin(TEST_YEARS + [y for y in shocks if y > VAL_YEARS[-1]])]
+    return va, early, late
+
+
+def run_model(model_id, algo, table, tr, refit, shocks, xgb_grid, rf_grid):
+    """Tune on (tr, val), refit on `refit`.
+
+    The tuning model (trained up to 2019) also predicts 2020, so the pandemic
+    year gets a "no-shock" expectation that never saw 2020 or later years.
+    The refit model (trained up to 2022) predicts 2023-2025.
+    """
+    va, early, late = split_frames(table, shocks)
     cols = usable(FEATURE_SETS[model_id], refit)
     target = TARGET[model_id]
-    prep = Prepared(tr, cols)
     fill = algo != "xgb"
 
     def yv(df):
         return df[target].to_numpy()
 
-    best, best_score, val_pred = None, np.inf, None
     if algo == "ppml":
-        import statsmodels.api as sm
-        cols_tr = usable(cols, tr)  # prev_shock is constant before 2021
-        m = fit_ppml(tr[cols_tr].fillna(prep.med), tr["flow"])
-        val_pred = np.log1p(m.predict(sm.add_constant(va[cols_tr].fillna(prep.med),
-                                                      has_constant="add")))
-        best = {}
+        cols_tr = usable(cols, tr)  # prev_shock is constant in the tuning years
+        prep_t = Prepared(tr, cols_tr)
+        best_m, best, cols_t = fit_ppml(tr[cols_tr].fillna(prep_t.med), tr["flow"]), {}, cols_tr
     else:
+        prep_t, cols_t = Prepared(tr, cols), cols
+        best, best_m, best_score = None, None, np.inf
         for p in expand(xgb_grid if algo == "xgb" else rf_grid):
             if algo == "xgb":
-                m = fit_xgb(prep.X(tr, fill), yv(tr), p, prep.X(va, fill), yv(va))
+                m = fit_xgb(prep_t.X(tr, fill), yv(tr), p, prep_t.X(va, fill), yv(va))
                 p = {**p, "n_estimators": int(m.best_iteration) + 1}
             else:
-                m = fit_rf(prep.X(tr, fill), yv(tr), p)
-            pred = to_log(model_id, va, m.predict(prep.X(va, fill)))
+                m = fit_rf(prep_t.X(tr, fill), yv(tr), p)
+            pred = to_log(model_id, va, m.predict(prep_t.X(va, fill)))
             score = np.sqrt(np.mean((va["y_log"].to_numpy() - pred) ** 2))
             if score < best_score:
-                best, best_score, val_pred = p, score, pred
+                best, best_m, best_score = p, m, score
+    rows = [frame(model_id, algo, va, _predict(model_id, algo, best_m, prep_t, cols_t, va, fill),
+                  "val")]
+    if len(early):
+        rows.append(frame(model_id, algo, early,
+                          _predict(model_id, algo, best_m, prep_t, cols_t, early, fill)))
 
-    # refit on all years <= 2022 with the chosen parameters
+    # refit on the training + validation years with the chosen parameters
     prep = Prepared(refit, cols)
-    out_df = table[table["year"].isin(TEST_YEARS + [SHOCK_YEAR])]
     if algo == "ppml":
-        import statsmodels.api as sm
         m = fit_ppml(refit[cols].fillna(prep.med), refit["flow"])
-        pred = np.log1p(m.predict(sm.add_constant(out_df[cols].fillna(prep.med),
-                                                  has_constant="add")))
     elif algo == "xgb":
         m = fit_xgb(prep.X(refit, fill), yv(refit), best)
-        pred = to_log(model_id, out_df, m.predict(prep.X(out_df, fill)))
     else:
         m = fit_rf(prep.X(refit, fill), yv(refit), best)
-        pred = to_log(model_id, out_df, m.predict(prep.X(out_df, fill)))
-
-    rows = [frame(model_id, algo, "val", va, val_pred),
-            frame(model_id, algo, None, out_df, pred)]
-    return pd.concat(rows), best, (m, prep, cols, out_df)
+    rows.append(frame(model_id, algo, late, _predict(model_id, algo, m, prep, cols, late, fill)))
+    return pd.concat(rows), best, (m, prep, cols, late)
 
 
-def frame(model_id, algo, split, df, pred):
+def frame(model_id, algo, df, pred, split=None):
+    """split: given, or 'test' for test years and 'shock<year>' for shock years."""
     out = df[KEY].copy()
     out.insert(0, "model_id", model_id)
     out.insert(1, "algo", algo)
-    out.insert(2, "split", split if split else np.where(df["year"] == SHOCK_YEAR,
-                                                        "shock2023", "test"))
+    out.insert(2, "split", split if split else np.where(
+        df["year"].isin(TEST_YEARS), "test", "shock" + df["year"].astype(str)))
     out["y_true_log"] = df["y_log"].to_numpy()
     out["y_pred_log"] = np.asarray(pred)
     return out
 
 
-def naive(table, va):
-    out_df = table[table["year"].isin(TEST_YEARS + [SHOCK_YEAR])]
-    return pd.concat([frame("naive", "naive", "val", va, va["lag1_log"]),
-                      frame("naive", "naive", None, out_df, out_df["lag1_log"])])
+def naive(table, shocks):
+    va, early, late = split_frames(table, shocks)
+    return pd.concat([frame("naive", "naive", va, va["lag1_log"], "val")]
+                     + [frame("naive", "naive", d, d["lag1_log"]) for d in (early, late) if len(d)])
 
 
 # ------------------------------------------------------------------- SHAP ---
@@ -232,25 +256,28 @@ def main():
     ap.add_argument("--algos", nargs="+", default=["xgb", "rf", "ppml"])
     ap.add_argument("--fast", action="store_true", help="one setting per algo (quick check)")
     ap.add_argument("--no-shap", action="store_true")
+    ap.add_argument("--include-2020", action="store_true",
+                    help="sensitivity analysis: train on 2020 like a normal year")
     args = ap.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
     args.fig_dir.mkdir(parents=True, exist_ok=True)
 
     table = pd.read_csv(args.table)
-    tr = table[table["year"] < VAL_YEARS[0]]
-    va = table[table["year"].isin(VAL_YEARS)]
-    refit = table[table["year"] <= VAL_YEARS[-1]]
-    print(f"train {tr.year.min()}-{tr.year.max()} ({len(tr)}), val {VAL_YEARS} ({len(va)}), "
-          f"test {TEST_YEARS} ({table.year.isin(TEST_YEARS).sum()})")
+    shocks = [y for y in SHOCK_YEARS if not (args.include_2020 and y == 2020)]
+    normal = ~table["year"].isin(shocks)
+    tr = table[normal & (table["year"] < VAL_YEARS[0])]
+    refit = table[normal & (table["year"] <= VAL_YEARS[-1])]
+    print(f"train {sorted(int(y) for y in tr.year.unique())} ({len(tr)}), val {VAL_YEARS}, "
+          f"test {TEST_YEARS}, shock years (not trained on) {shocks}")
     xgb_grid, rf_grid = grids(args.fast)
 
-    preds, params, fitted = [naive(table, va)], {}, {}
+    preds, params, fitted = [naive(table, shocks)], {}, {}
     for model_id in args.models:
         for algo in args.algos:
             if algo == "ppml" and model_id != "M0":
                 continue  # PPML is the gravity baseline only (Ramazan's C2)
             t0 = time.time()
-            p, best, fit = run_model(model_id, algo, table, tr, va, refit, xgb_grid, rf_grid)
+            p, best, fit = run_model(model_id, algo, table, tr, refit, shocks, xgb_grid, rf_grid)
             preds.append(p)
             params[f"{model_id}_{algo}"] = best
             fitted[(model_id, algo)] = fit
@@ -266,7 +293,7 @@ def main():
     (args.out_dir / "best_params.json").write_text(json.dumps(params, indent=2))
 
     show = abl[abl["split"].isin(["val", "test"])].pivot_table(
-        index=["model_id", "algo"], columns="split", values=["rmse_log", "cpc"])
+        index=["model_id", "algo"], columns="split", values=["rmse_log", "r2_log", "cpc"])
     print(show.round(3).to_string())
 
     if not args.no_shap:

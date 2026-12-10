@@ -36,12 +36,17 @@ Ağ metriklerinin hangi graf üzerinde hesaplandığı ilgili bölümde anlatıl
 
 | Aşama | Eğitim | Değerlendirme | Kullanım |
 |---|---|---|---|
-| Ayar | 2009–2020 | 2021–2022 (doğrulama) | Hiperparametre seçimi |
-| Yeniden eğitim | 2009–2022 | – | Seçilen parametrelerle |
+| Ayar | 2009–2019 | 2021–2022 (doğrulama) | Hiperparametre seçimi |
+| Yeniden eğitim | 2009–2019 + 2021–2022 | – | Seçilen parametrelerle |
 | Test | – | 2024–2025 | Raporlanan başarım |
-| Deprem yılı | – | 2023 | "Deprem olmasaydı" beklentisi (C5) |
+| Şok yılı 2020 | – | 2020 (ayar modeliyle) | "Pandemi olmasaydı" beklentisi |
+| Şok yılı 2023 | – | 2023 (yeniden eğitilmiş modelle) | "Deprem olmasaydı" beklentisi (C5) |
 
-2023 hiçbir aşamada eğitime girmez. 2023 tahminleri, depremden önceki örüntülerle "beklenen" akışı verir; gözlenen ile beklenen arasındaki fark aşırı göçün temelidir (Paglino, 2024).
+Başvuru belgesindeki tasarıma uygun olarak 2020 (pandemi) ve 2023 (deprem) şok yılı sayılır ve hiçbir aşamada hedef yıl olarak eğitime girmez. Bu yıllar yalnızca bir sonraki yılın girdisi (t−1) olarak kullanılır; 2021 ve 2024 satırlarındaki "önceki yıl şok" bayrağı bunu modele bildirir.
+
+İki şok yılı için de model, olağan yılların örüntüleriyle bir "beklenen" akış üretir. 2020 tahmini yalnızca 2019'a kadar eğitilmiş modelden gelir, yani gelecekteki hiçbir yılı görmez. Gözlenen ile beklenen arasındaki fark, 2023 için aşırı göçün temelidir (Paglino, 2024); 2020 için de pandeminin etkisini gösterir.
+
+**Duyarlılık analizi.** 2020'nin olağan bir yıl gibi eğitime katıldığı alternatif de çalıştırılır (`--include-2020`). İki sonuç benzer çıkarsa bulgular bu tasarım seçimine bağlı değildir.
 
 ## 4. Modeller ve ablasyon tasarımı (C3, C4)
 
@@ -68,7 +73,7 @@ Ağ metriklerinin hangi graf üzerinde hesaplandığı ilgili bölümde anlatıl
 
 ## 5. Değerlendirme metrikleri
 
-- **RMSE ve MAE**, log(1 + w) ölçeğinde: genel hata.
+- **RMSE, MAE ve R²**, log(1 + w) ölçeğinde: genel hata ve açıklanan varyans oranı.
 - **CPC** (Common Part of Commuters), ham ölçekte: 2·Σ min(T, T̂) / (ΣT + ΣT̂). Akış tahmininde standart metrik; 1 değeri mükemmel tahmini gösterir.
 - **Spearman ρ**: yıl içinde çiftlerin sıralamasının ne kadar doğru tahmin edildiği (yılların ortalaması).
 - **En büyük %5 çiftte ham ölçekte MAE**: büyük akışlardaki mutlak hata (ör. İstanbul bağlantıları).
@@ -79,15 +84,15 @@ Ağ metriklerinin hangi graf üzerinde hesaplandığı ilgili bölümde anlatıl
 
 Tablo X. Ablasyon sonuçları (test, 2024–2025)
 
-| Model | Algoritma | RMSE (log) | MAE (log) | CPC | Spearman ρ | En büyük %5 MAE |
-|---|---|---|---|---|---|---|
-| Naif | – | [..] | [..] | [..] | [..] | [..] |
-| M0 | PPML | [..] | | | | |
-| M0 | XGBoost | [..] | | | | |
-| M1 | XGBoost | [..] | | | | |
-| M2 | XGBoost | [..] | | | | |
-| M3 | XGBoost | [..] | | | | |
-| M4 | XGBoost | [..] | | | | |
+| Model | Algoritma | RMSE (log) | MAE (log) | R² (log) | CPC | Spearman ρ | En büyük %5 MAE |
+|---|---|---|---|---|---|---|---|
+| Naif | – | [..] | [..] | [..] | [..] | [..] | [..] |
+| M0 | PPML | [..] | | | | | |
+| M0 | XGBoost | [..] | | | | | |
+| M1 | XGBoost | [..] | | | | | |
+| M2 | XGBoost | [..] | | | | | |
+| M3 | XGBoost | [..] | | | | | |
+| M4 | XGBoost | [..] | | | | | |
 
 Şekil X. M1 ve M3 XGBoost modelleri için SHAP özet grafiği (test 2024–25).
 
@@ -96,6 +101,7 @@ Tablo X. Ablasyon sonuçları (test, 2024–2025)
 - [ ] M3'te SHAP önem sıralamasında `lag1_log` baskın mı? Ağ öznitelikleri ikinci planda mı kalıyor? (Sahte veriyle yapılan denemede bu belirgin şekilde görüldü.)
 - [ ] M1 > M0 farkı anlamlı mı? Hangi ağ öznitelikleri öne çıkıyor (PageRank, backbone üyeliği, kosinüs benzerliği)?
 - [ ] 2024 test yılında (t−1 = 2023) hatalar büyüyor mu? Bu, Nazlı'nın C6 hata analizine bağlanacak.
+- [ ] 2020'li ve 2020'siz eğitim (duyarlılık analizi) benzer sonuç veriyor mu?
 - [ ] Betweenness çoğu ilde 0 olduğu için önemi düşük çıkabilir (Ömer'in notu).
 
 ## 7. Sınırlılıklar
