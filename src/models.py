@@ -74,10 +74,12 @@ def smearing_factors(pred: pd.DataFrame) -> pd.DataFrame:
     """Retransformation factor per model, from the validation years (out of
     sample; tree models overfit their training years):
         S = sum(1 + w) / sum(exp(y_pred_log))
-    so that predicted and observed totals match in 2021-22. This is the
-    ratio-of-totals form of Duan's (1983) smearing estimator; plain Duan,
-    mean(exp(residual)), assumes equal log-variance for small and large flows
-    and on the fake data left RF totals ~12% low. Raw prediction:
+    so that predicted and observed totals match in 2021-22. A ratio-of-totals
+    calibration inspired by Duan's (1983) smearing estimate, not the same
+    method: Duan averages exp(training residual), which assumes equal
+    log-variance for small and large flows and on the fake data left RF
+    totals ~12% low. Note: 2021-22 also choose the hyperparameters, so
+    validation scores are slightly optimistic. Raw prediction:
         w_hat = S * exp(y_pred_log) - 1"""
     va = pred[pred["split"] == "val"]
     num = np.expm1(va["y_true_log"]).add(1).groupby([va["model_id"], va["algo"]]).sum()

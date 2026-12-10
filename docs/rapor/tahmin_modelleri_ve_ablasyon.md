@@ -75,7 +75,7 @@ Başvuru belgesindeki tasarıma uygun olarak 2020 (pandemi) ve 2023 (deprem) şo
 
 S = Σ(1 + w) / Σ exp(ŷ),  ŵ = S · exp(ŷ) − 1
 
-Bu, Duan'ın (1983) *smearing* tahmincisinin toplamlar üzerinden yazılmış biçimidir. Çarpan, doğrulama yıllarında tahmin edilen ve gözlenen toplamları eşitler. Eğitim yılları yerine doğrulama yılları kullanılır, çünkü ağaç modelleri eğitim yıllarına aşırı uyum gösterir ve orada hata olduğundan küçük görünür. PPML doğrudan sayıyı modellediği, naif taban da zaten bir sayı olduğu için bu ikisine düzeltme uygulanmaz.
+Bu, Duan (1983) *smearing* yaklaşımından esinlenen, toplamlar oranıyla bir kalibrasyondur. Duan'ın yöntemiyle aynı değildir: Duan eğitim artıklarının üstelinin ortalamasını kullanır; burada ise doğrulama yıllarındaki gözlenen ve tahmin edilen toplamlar oranlanır. Çarpan, doğrulama yıllarında tahmin edilen ve gözlenen toplamları eşitler. Eğitim yılları yerine doğrulama yılları kullanılır, çünkü ağaç modelleri eğitim yıllarına aşırı uyum gösterir ve orada hata olduğundan küçük görünür. PPML doğrudan sayıyı modellediği, naif taban da zaten bir sayı olduğu için bu ikisine düzeltme uygulanmaz.
 
 Düzeltilmiş sayı `predictions.csv` dosyasında `y_pred_flow` sütunundadır. Ham ölçekteki bütün hesaplar (CPC, en büyük %5 MAE, toplamlar, C5 aşırı göç) bu sütunla yapılır. Log ölçekteki metrikler (RMSE, MAE, R², Spearman) düzeltmeden etkilenmez. Düzeltilmeseydi 2023'teki "beklenen" akış düşük kalır ve aşırı göç olduğundan büyük görünürdü.
 
@@ -119,11 +119,12 @@ Tablo X. Ablasyon sonuçları (test, 2024–2025)
 
 - Kayıt verisi gerçek taşınmayı tam yansıtmayabilir (adres güncellemeyen depremzedeler, geçici taşınma).
 - 2025 için GSYH henüz yayımlanmadığından bir yıl gecikmeli değer kullanılır. Zaten tüm öznitelikler t−1 yılından alınıyor.
+- 2021–22 doğrulama yılları hem hiperparametre seçimi ve erken durdurma hem de ham ölçek çarpanı için kullanılıyor. Bu nedenle doğrulama skorları biraz iyimserdir (toplam oranı orada tanım gereği 1'dir); başarım için 2024–25 test skorları esas alınmalıdır.
 - Test dönemi yalnızca iki yıldan oluşuyor ve ikisi de deprem sonrası olağan dışı yıllar. Bu nedenle sonuçlar "normal" yıllara doğrudan genellenemez; doğrulama yıllarının (2021–22) skorları da birlikte raporlanmalı.
 
 ## Kaynaklar (bu bölümde atıf yapılanlar)
 
-- Duan, N. (1983). Smearing estimate: A nonparametric retransformation method. *Journal of the American Statistical Association*, 78(383), 605–610. *(Plan kaynakçasında yok; Nazlı'ya eklemesi söylenmeli.)*
+- Duan, N. (1983). Smearing estimate: A nonparametric retransformation method. *Journal of the American Statistical Association*, 78(383), 605–610.
 - Robinson, C., & Dilkina, B. (2018). A machine learning approach to modeling human migration. *COMPASS '18*.
 - Paglino, E. (2024). Excess migration after tropical storms. *Population and Environment*.
 - Santos Silva, J. M. C., & Tenreyro, S. (2006). The log of gravity. *The Review of Economics and Statistics*, 88(4), 641–658. *(Plan kaynakçasında yok; Nazlı'ya eklemesi söylenmeli.)*
