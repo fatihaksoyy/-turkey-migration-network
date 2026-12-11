@@ -13,7 +13,6 @@ from pdf_style import P, build, bullets  # noqa: E402
 
 OUT = Path(__file__).with_name("intro_related_work_ethics.pdf")
 
-V = "<super>*</super>"  # figure still to be checked against our own data
 
 
 story = [
@@ -31,16 +30,16 @@ story = [
       "large shocks affect society."),
     P("In recent years the network was hit by two large shocks. In 2020 the COVID-19 pandemic "
       "temporarily changed mobility. On 6 February 2023 the Kahramanmaraş earthquakes directly "
-      f"affected 11 provinces. In 2023, 3,450,953 people moved between provinces, a record high{V}. "
-      f"In the same year the 11 earthquake provinces lost 293,121 people through net migration{V}. "
+      f"affected 11 provinces. In 2023, 3,450,953 people moved between provinces, a record high. "
+      f"In the same year the 11 earthquake provinces lost 293,121 people through net migration. "
       f"Most of this loss came from Hatay (−127,179), Malatya (−68,207), Kahramanmaraş (−50,537) and "
-      f"Adıyaman (−25,078){V}. By 2025, net migration had turned positive again in some of these "
-      f"provinces (Hatay +6,364, Kahramanmaraş +3,462, Malatya +3,085){V}, which suggests that part "
+      f"Adıyaman (−25,078). By 2025, net migration had turned positive again in some of these "
+      f"provinces (Hatay +6,364, Kahramanmaraş +3,462, Malatya +3,085), which suggests that part "
       "of the people who left after the earthquake started to return."),
     P("However, not all of the 2023 loss can be attributed to the earthquake. The earthquake provinces "
-      f"were already losing population through migration before 2023: the 2023 loss is about 5.2 times "
-      f"their yearly average for 2008–2022{V}, which corresponds to an average loss of about 56,000 "
-      "people per year. In our sample data, the net loss of the 11 provinces in 2022 was about 70,000. "
+      "were already losing population through migration before 2023. In our data, they lost on average "
+      "about 59,000 people per year through net migration in 2008–2022, and about 70,000 in 2022. "
+      "The 2023 loss is about five times this yearly average. "
       "To measure the effect of the earthquake, we therefore need to ask: how much migration would we "
       "have expected from these provinces if the earthquake had not happened?"),
     P("<b>Problem.</b> Classical network measures (centrality, communities, density) can describe the "
@@ -177,8 +176,6 @@ story = [
         "Turkish Statistics Law No. 5429, Articles 13–14. Personal Data Protection Law No. 6698, "
         "Article 28.",
     ]],
-    P(f"{V} Figures marked with an asterisk are taken from news reports of TÜİK press releases. "
-      "They will be checked against our own data before the final version.", "note"),
 ]
 
 
