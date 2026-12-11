@@ -1,17 +1,32 @@
 """Builds docs/rapor/earthquake_effect_methods.pdf (Nazlı, R5: C5 + C6 methods).
 
-The text lives here; edit it and run:
+The text lives here. 7.9.1 needs the outputs of src/quake_observed.py
+(results/obs_provinces.csv, figures/obs_zone_flows.png); then run:
   python docs/rapor/build_quake_effect_pdf.py
 """
 import sys
 from pathlib import Path
 
-from reportlab.platypus import Spacer
+import pandas as pd
+from reportlab.lib.units import cm
+from reportlab.platypus import Image, KeepTogether, Spacer
 
 sys.path.insert(0, str(Path(__file__).parent))
 from pdf_style import P, build, bullets, table  # noqa: E402
 
 OUT = Path(__file__).with_name("earthquake_effect_methods.pdf")
+ROOT = Path(__file__).resolve().parents[2]
+FIG = ROOT / "figures"          # made by: python src/quake_observed.py
+
+
+def _signed(v):
+    return f"{v:+,}".replace("-", "−") if v else "0"
+
+
+_prov = pd.read_csv(ROOT / "results/obs_provinces.csv")
+PROV_ROWS = [[r.name, _signed(r.net_prior_avg), _signed(r.net_2022), _signed(r.net_2023),
+              _signed(r.net_2024), _signed(r.net_2025), f"×{r.leave_2023_vs_prior:.2f}"]
+             for r in _prov.itertuples()]
 
 story = [
     P("Earthquake Effect: Excess Migration and Return Migration (Methods)", "title"),
@@ -212,10 +227,84 @@ story = [
 
     # ------------------------------------------------------------------ results
     P("7.9 Results", "h2"),
+    P("7.9.1 Observed migration of the earthquake zone (2008–2025)", "h3"),
+    P("Before comparing with the models, we look at the observed flows. Figure 7.1 shows, for each "
+      "year, how many people moved from the 11 earthquake provinces to the other 70 provinces and how "
+      "many moved in the opposite direction. As in the Introduction, we compare each year with the average "
+      "of 2008–2019 and 2021–2022 (the prior average). The pandemic year 2020, when people moved "
+      "much less, is left out."),
+    Image(str(FIG / "obs_zone_flows.png"), width=15.5 * cm, height=15.5 * cm * 840 / 1600),
+    P("Figure 7.1. Registered moves between the 11 earthquake provinces and the other 70 provinces.", "caption"),
+    table([
+        ["Flow", "Prior average", "2022", "2023", "2024", "2025"],
+        ["Leaving the zone", "261,989", "306,026", "559,957 (×2.14)", "278,296 (×1.06)",
+         "266,469 (×1.02)"],
+        ["Moving into the zone", "199,273", "235,635", "266,836 (×1.34)", "268,964 (×1.35)",
+         "255,956 (×1.28)"],
+        ["Within the zone", "117,441", "127,132", "179,528 (×1.53)", "124,040 (×1.06)",
+         "115,878 (×0.99)"],
+        ["Net migration of the zone", "−62,717", "−70,391", "−293,121 (×4.67)", "−9,332 (×0.15)",
+         "−10,513 (×0.17)"],
+    ], [3.7, 1.9, 1.7, 3.1, 3.1, 3.1]),
+    P("Table 7.1. Observed flows of the earthquake zone. In brackets: the value divided by the prior "
+      "average (2008–2019 and 2021–2022).", "caption"),
+    P("<b>2023.</b> In 2023, 559,957 people left the zone for other provinces, 2.1 times the prior "
+      "average and 1.8 times the 2022 value. The zone's net loss was 293,121 people, 4.7 times the "
+      "prior average. Two points limit how much of this can be attributed to the earthquake. First, "
+      "the zone was already losing about 63,000 people per year, and outflows in 2021–2022 were "
+      "already above the long-term level. Second, 2023 was a year of high mobility in the whole "
+      "country: moves between provinces outside the zone were also 21 % above their prior average. "
+      "The excess migration analysis (7.4) deals with the first point, because the expected flows "
+      "start from the earlier level of each pair. For the second, the excess of the “other” group "
+      "(pairs outside the zone) shows how large the general rise in 2023 was."),
+    P("The increase was concentrated in four provinces. Compared with the "
+      "prior average, outflow to the rest of the country was 4.8 times higher in Hatay, 3.6 times in "
+      "Malatya, 3.1 times in Kahramanmaraş and 2.5 times in Adıyaman, while in the other seven "
+      "provinces it was 1.2–1.8 times higher (Table 7.2). Hatay alone had a net loss of 127,179 people. "
+      "Moves within the zone also rose (×1.53): Elazığ (+11,468) and Kilis (+5,146) had positive net "
+      "migration in 2023, and Şanlıurfa, which normally loses about 13,000 people per year, was almost "
+      "balanced (−354). This suggests that part of the population moved to less damaged provinces inside the "
+      "zone."),
+    KeepTogether([
+        table([["Province", "Prior avg.", "2022", "2023", "2024", "2025", "Outflow 2023 / prior"]] +
+              PROV_ROWS, [3.0, 1.9, 1.7, 1.9, 1.7, 1.7, 2.9]),
+        P("Table 7.2. Net migration of the 11 earthquake provinces (people). Last column: outflow "
+          "to the other 70 provinces in 2023 divided by its prior average.", "caption")]),
+    P("<b>Destinations in 2023.</b> All 70 provinces outside the zone received more people from the "
+      "zone than in 2022 (between 1.03 and 3.05 times; median 1.81). The largest increases were in "
+      "Ankara (+38,411), Mersin (+20,206), Antalya (+18,230), İstanbul (+17,182) and Konya (+13,273). "
+      "The order of destinations stayed mostly the same: the Spearman correlation between the "
+      "destination flows of 2022 and 2023 is 0.92, compared with 0.97 between 2021 and 2022. The "
+      "main change is that İstanbul's share fell from 18.0 % to 12.9 %, while the shares of Ankara "
+      "(8.1 % → 11.3 %), Konya, Kayseri and other central Anatolian provinces grew. People leaving "
+      "the zone mostly used the usual routes, but compared with a normal year more of them went "
+      "to Ankara and central Anatolia, and fewer to İstanbul."),
+    P("<b>2024–2025.</b> Outflow from the zone returned to its normal level (×1.06 in 2024, ×1.02 "
+      "in 2025), while moves into the zone stayed about 30 % above the prior average. As a result, "
+      "the zone's net loss fell to about 9,300 and 10,500 people, the smallest values of the whole "
+      "period apart from the pandemic year 2020. Four provinces had positive net migration in "
+      "both years (2024 / 2025): Kahramanmaraş (+7,130 / +3,462), "
+      "Gaziantep (+6,767 / +7,122), Malatya (+5,142 / +3,085) and Hatay (+2,358 / +6,364). "
+      "Adıyaman also had small positive values (+1,137 / +621). Before the earthquake, all five "
+      "provinces lost population through migration on average."),
+    P("These patterns are consistent with return migration, but our data cannot show it directly. "
+      "The data count registered changes of address and do not follow individuals, so we cannot tell "
+      "whether the people moving into the zone in 2024–2025 are the same people who left in 2023. "
+      "Moves into the zone were also rising before the earthquake (×1.18 in 2022), and reconstruction "
+      "work may attract people who did not live there before. The error analysis (7.9.3) asks "
+      "whether the forecasting models, which learned from years without such a return, "
+      "underestimate these flows."),
+    P("<b>Wider zone.</b> With 17 provinces the picture is the same but weaker: the net loss in 2023 "
+      "is 3.6 times the prior average, and 0.35 and 0.24 times in 2024 and 2025."),
+
+    P("7.9.2 Excess migration (2023)", "h3"),
     P("[To be added when the forecasts on the real data are ready.] Planned content: table of "
       "observed, expected and excess flows by group; excess net migration of the 11 provinces; the "
-      "excess migration network (map) and its main destinations with the Spearman correlation; "
-      "test-year errors by group with H1–H3; return-flow errors by province.", "todo"),
+      "excess migration network (map) and its main destinations with the Spearman correlation.",
+      "todo"),
+    P("7.9.3 Errors in the test years (2024–2025)", "h3"),
+    P("[To be added when the forecasts on the real data are ready.] Planned content: test-year "
+      "errors by group with H1–H3; return-flow errors by province.", "todo"),
 
     # ------------------------------------------------------------------ refs
     P("References (cited in this section)", "h1"),
