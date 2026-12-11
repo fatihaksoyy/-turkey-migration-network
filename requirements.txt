@@ -1,0 +1,12 @@
+# Python 3.11+ (test edilen: 3.13)
+networkx>=3.7        # yönlü Louvain + leiden_communities için 3.7 şart
+pandas>=2.2
+numpy>=2.0
+scipy>=1.13
+scikit-learn>=1.5
+xgboost>=2.1
+statsmodels>=0.14    # PPML (GLM Poisson) gravity modeli
+shap>=0.46
+matplotlib>=3.9
+geopandas>=1.0       # il haritaları
+openpyxl>=3.1        # MEDAS / KGM Excel dosyaları
