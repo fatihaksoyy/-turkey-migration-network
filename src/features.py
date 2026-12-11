@@ -9,7 +9,18 @@ Targets
   y_change = log1p(w_t) - log1p(w_{t-1})     (M4)
 
 Feature groups (FEATURE_SETS below)
-  gravity : populations, distance, GDP per capita, unemployment, shock flag
+  gravity : populations, distance, relative GDP per capita, unemployment, shock flag
+
+Node attributes (data/README.md, Fatih's notes)
+  gdp_pc is in current TL, so inflation alone multiplies it several times
+  between the training and the test years (Adana 2021: 59,850 TL, 2025:
+  488,175 TL). Trees cannot extrapolate, so the raw value would put every
+  test-year province above the training range. We use the log ratio to the
+  population-weighted Turkey average of the same year instead:
+      log_gdprel = log(gdp_pc / sum(gdp_pc * pop) / sum(pop))
+  unemployment (NUTS-2) starts in 2014; 2008-2013 are copies of 2014. They
+  are set to NaN and flagged with unemp_missing = 1 (XGB handles NaN, RF and
+  PPML get the training median, and the flag lets them tell the two apart).
   network : node metrics of src and dst + pair metrics, all from the t-1 graph
   lag     : log1p of w_{t-1}, w_{t-2} and the reverse flow w_{t-1}(dst->src)
 
@@ -32,13 +43,16 @@ KEY = ["year", "src_code", "dst_code"]
 
 # t-1 was a shock year -> the lagged features are unusual (plan v3: 2021, 2024)
 SHOCK_YEARS = {2020, 2023}
+# first year with real (non-copied) unemployment data
+UNEMP_FIRST_YEAR = 2014
 
 NODE_METRICS = ["in_str", "out_str", "net_mig", "pagerank", "betweenness", "closeness",
                 "in_deg_bb", "out_deg_bb", "clustering_bb"]
 PAIR_METRICS = ["in_backbone", "cosine_sim", "reciprocity", "same_comm"]
 
 GRAVITY = ["log_pop_src", "log_pop_dst", "log_dist", "adjacent",
-           "log_gdp_src", "log_gdp_dst", "unemp_src", "unemp_dst", "prev_shock"]
+           "log_gdprel_src", "log_gdprel_dst", "unemp_src", "unemp_dst", "unemp_missing",
+           "prev_shock"]
 NETWORK = ([f"{s}_{m}" for s in ("src", "dst") for m in NODE_METRICS]
            + ["same_comm_leiden"] + [m for m in PAIR_METRICS if m != "same_comm"])
 LAG = ["lag1_log", "lag2_log", "lag1_rev_log"]
@@ -91,12 +105,15 @@ def build_table(edges, nodes, distances, provinces=None, node_metrics=None, pair
     # --- gravity (node attributes of t-1) -----------------------------------
     nd = nodes[["year", "code", "population", "gdp_pc", "unemployment"]].copy()
     nd["log_pop"] = np.log(nd["population"])
-    nd["log_gdp"] = np.log(nd["gdp_pc"])
-    nd = _shift(nd[["year", "code", "log_pop", "log_gdp", "unemployment"]], 1)
+    tr_avg = ((nd["gdp_pc"] * nd["population"]).groupby(nd["year"]).sum()
+              / nd["population"].groupby(nd["year"]).sum())
+    nd["log_gdprel"] = np.log(nd["gdp_pc"] / nd["year"].map(tr_avg))
+    nd.loc[nd["year"] < UNEMP_FIRST_YEAR, "unemployment"] = np.nan
+    nd = _shift(nd[["year", "code", "log_pop", "log_gdprel", "unemployment"]], 1)
     for side in ("src", "dst"):
         tab = tab.merge(
             nd.rename(columns={"code": f"{side}_code", "log_pop": f"log_pop_{side}",
-                               "log_gdp": f"log_gdp_{side}", "unemployment": f"unemp_{side}"}),
+                               "log_gdprel": f"log_gdprel_{side}", "unemployment": f"unemp_{side}"}),
             on=["year", f"{side}_code"], how="left")
 
     dcols = ["src_code", "dst_code", "dist_km"] + (["adjacent"] if "adjacent" in distances else [])
@@ -104,6 +121,7 @@ def build_table(edges, nodes, distances, provinces=None, node_metrics=None, pair
     tab["log_dist"] = np.log(tab["dist_km"])
     if "adjacent" not in tab:
         tab["adjacent"] = np.nan  # Fatih's distances.csv may add it later
+    tab["unemp_missing"] = tab["unemp_src"].isna().astype(int)
     tab["prev_shock"] = tab["year"].sub(1).isin(SHOCK_YEARS).astype(int)
 
     # --- network metrics of the t-1 graph -----------------------------------

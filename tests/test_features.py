@@ -50,6 +50,20 @@ def test_lags_come_from_previous_years():
     check_no_leakage(edges, t.reset_index())
 
 
+def test_gdp_is_relative_and_unemployment_before_2014_is_missing():
+    edges, nodes, dist, nm = tiny()
+    infl = nodes.copy()
+    infl["gdp_pc"] = infl["gdp_pc"] * 3.0 ** (infl["year"] - 2018)   # inflation only
+    t0 = build_table(edges, nodes, dist, node_metrics=nm)
+    t1 = build_table(edges, infl, dist, node_metrics=nm)
+    assert np.allclose(t0["log_gdprel_src"], t1["log_gdprel_src"])   # unaffected by inflation
+    assert t0["unemp_missing"].eq(0).all()
+
+    old = [(e.assign(year=e["year"] - 8)) for e in (edges, nodes, nm)]   # 2010-2013
+    t = build_table(old[0], old[1], dist, node_metrics=old[2]).set_index(["year", "src_code", "dst_code"])
+    assert t["unemp_src"].isna().all() and t["unemp_missing"].eq(1).all()
+
+
 def test_first_year_dropped_and_feature_sets_exist():
     edges, nodes, dist, nm = tiny()
     t = build_table(edges, nodes, dist, node_metrics=nm)

@@ -18,11 +18,15 @@ Each row is a year *t* and an ordered pair of provinces (*i* → *j*). With 81 p
 
 | Group | Features | Source |
 |---|---|---|
-| Gravity | log population (*i*, *j*), log distance, contiguity, log GDP per capita (*i*, *j*), NUTS-2 unemployment (*i*, *j*), previous-year shock flag | nodes.csv, distances.csv |
+| Gravity | log population (*i*, *j*), log distance, contiguity, log relative GDP per capita (*i*, *j*), NUTS-2 unemployment (*i*, *j*) with a missing-data flag, previous-year shock flag | nodes.csv, distances.csv |
 | Network | for *i* and *j*: in-/out-strength, net migration, PageRank, betweenness, closeness, backbone in-/out-degree, backbone clustering coefficient; for the pair: backbone membership, cosine similarity, reciprocity, same Leiden community | node_metrics.csv, pair_metrics.csv |
 | Past flow | log(1 + w_{t−1}), log(1 + w_{t−2}), reverse flow log(1 + w_{t−1}(*j* → *i*)) | edges.csv |
 
 Section 4 explains which graph each network metric is computed on. Strength and PageRank use the full weighted network; path-based metrics use the disparity filter backbone.
+
+**Relative GDP per capita.** Provincial GDP per capita is published in current TL, so inflation alone multiplies it several times over the study period (Adana: 59,850 TL in 2021, 488,175 TL in 2025). Tree models cannot extrapolate beyond the values seen in training, so with the raw value every test-year province would look richer than any training-year province. We therefore use the log ratio of a province's GDP per capita to the population-weighted Turkey average of the same year. On the real data this lowered the test RMSE (log scale) of the gravity-only XGBoost model (M0) from 0.515 to 0.438 and that of PPML from 0.687 to 0.651.
+
+**Unemployment.** TÜİK's regional unemployment series starts in 2014 and is available at province level only for 2022–2025. We use the NUTS-2 value for every year (each province takes the value of its region). The years 2008–2013 have no data and were filled with the 2014 value in `nodes.csv`; we set them back to missing and add a flag (`unemp_missing`). XGBoost handles missing values directly, while RF and PPML use the training median, and the flag lets them tell the imputed years apart.
 
 **Previous-year shock flag.** It equals 1 for 2021 (*t*−1 = 2020, pandemic) and 2024 (*t*−1 = 2023, earthquake). This tells the model that the lagged features come from an unusual year.
 
@@ -118,7 +122,7 @@ Figure X. SHAP summary plots for the M1 and M3 XGBoost models (test 2024–25).
 ## 6.7 Limitations
 
 - Registration data may not fully reflect actual moves (earthquake survivors who did not update their address, temporary moves).
-- GDP for 2025 has not been published yet, so a one-year-lagged value is used. All features come from year *t*−1 anyway.
+- Unemployment is regional (NUTS-2), not provincial, and missing for 2008–2013 (the targets 2009–2014). Within a region all provinces share the same value.
 - The validation years 2021–22 are used for hyperparameter selection, early stopping and the retransformation factor. Validation scores are therefore slightly optimistic (the total ratio there is 1 by construction); performance should be judged on the 2024–25 test scores.
 - The test period has only two years, and both are unusual post-earthquake years. The results cannot be generalised directly to "normal" years, so the validation scores (2021–22) should be reported alongside them.
 
