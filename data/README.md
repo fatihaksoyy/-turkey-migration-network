@@ -16,7 +16,7 @@ Ortak kurallar:
 | `data/provinces.csv` | R1 → herkes | `code, name, nuts1, nuts2, quake_flag, quake_ext_flag` | 81 |
 | `data/nodes.csv` | R1 → R3, R4 | `year, code, population, gdp_pc, gdp_imputed, unemployment` | 81 / yıl |
 | `data/distances.csv` | R1 → R3, R4 | `src_code, dst_code, dist_km, adjacent` | 6480 |
-| `features/node_metrics.csv` | R2, R3 → R4, R5 | `year, code, in_str, out_str, net_mig, pagerank, betweenness, closeness, comm_leiden, comm_louvain_sym` | 81 / yıl |
+| `features/node_metrics.csv` | R2, R3 → R4, R5 | `year, code, in_str, out_str, net_mig, pagerank, betweenness, closeness, in_deg_bb, out_deg_bb, clustering_bb, comm_leiden, comm_louvain_sym` | 81 / yıl |
 | `features/pair_metrics.csv` | R2 → R4 | `year, src_code, dst_code, in_backbone, cosine_sim, reciprocity` | 6480 / yıl |
 | `results/predictions.csv` | R4 → R5 | `model_id, algo, split, year, src_code, dst_code, y_true_log, y_pred_log, y_pred_flow` | — |
 
@@ -43,6 +43,12 @@ Ortak kurallar:
   **2008–2013 için veri yok, 2014 değeri geriye taşındı**; bu yıllarda işsizlik sabit sayılmalı ya da
   modelden çıkarılmalı.
 
+### node_metrics.csv
+- `in_deg_bb`, `out_deg_bb`: ilin backbone ağındaki gelen / giden kenar sayısı (ağırlıksız derece).
+  Ham ağ neredeyse tam olduğundan derece yalnızca backbone'da anlamlı.
+- `clustering_bb`: backbone üzerinde yönlü, ağırlıksız kümelenme katsayısı (`nx.clustering`, 0–1).
+- Hesap: `src/metrics.py` (R2). Backbone: `features/backbone_edges.csv`, `in_backbone = 1` olan kenarlar.
+
 ### distances.csv
 - KGM il merkezleri arası karayolu mesafesi (km), simetrik. KGM tablosu alınamazsa yedek olarak il merkezi
   koordinatlarından kuş uçuşu mesafe (`--haversine`) kullanılır; bu durumda raporda belirtilmelidir.
@@ -54,6 +60,7 @@ Ortak kurallar:
 |---|---|---|
 | 10 Ara 2026 | `results/predictions.csv` | `y_pred_flow` sütunu eklendi (gruba haber verildi) |
 | 11 Ara 2026 | `data/distances.csv` | `adjacent` sütunu eklendi (R4'ün `features.py`'si bekliyordu) |
+| 11 Ara 2026 | `features/node_metrics.csv` | `in_deg_bb`, `out_deg_bb`, `clustering_bb` sütunları sözleşmeye eklendi (R2 zaten üretiyordu) |
 
 ### predictions.csv
 - `y_pred_flow`: ham ölçek düzeltmesi yapılmış tahmini kişi sayısı.
