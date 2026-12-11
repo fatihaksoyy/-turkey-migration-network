@@ -40,4 +40,15 @@ PPML ve naif taban zaten sayı tahmin ettiği için onlarda S = 1, yani `y_pred_
 | `best_params.json` | doğrulamada seçilen hiperparametreler |
 | `shap_importance.csv` | M1 ve M3 XGBoost için ortalama \|SHAP\| (test 2024–25) |
 
+## Duyarlılık çalıştırmaları (ayrı klasörler)
+
+Ana `predictions.csv` yalnızca `naive`, `M0`–`M4` içerir; duyarlılık çalıştırmaları aynı model adlarıyla **ayrı klasöre** yazılır (Nazlı'nın C5/C6 kodu yeni model adı beklemez).
+
+| Klasör | Komut | Ne ölçer |
+|---|---|---|
+| `results/inc2020/` | `--include-2020` | 2020 normal yıl gibi eğitime girerse |
+| `results/no_backbone/` | `--models M1 M4 --drop in_backbone` | `in_backbone` geçen yılın akışını dolaylı taşıyor; M1'in M0'a üstünlüğü onsuz da kalıyor mu |
+
+`best_params.json` içindeki `_dropped_features` hangi özniteliklerin çıkarıldığını kaydeder.
+
 Not: 2021–22 hem hiperparametre seçimi hem de çarpan için kullanıldığından `val` skorları biraz iyimserdir; başarım için `test` skorları esas alınmalı.

@@ -68,6 +68,8 @@ For both shock years the model produces an "expected" flow based on the patterns
 - M4 vs naive: can the network structure explain how flows change?
 - M3 vs M2: once past flows are included, does the network still add anything? This is exactly the comparison the instructor's advice is about.
 
+**Backbone membership and the past flow.** M1 and M4 contain no lagged flow, but the pair feature `in_backbone` comes close to one: a link stays in the *t*−1 backbone when its flow is large relative to the province's other flows. If M1 beats M0 mainly through this feature, the gain is really a past-flow effect. We therefore also run M1 and M4 without `in_backbone` (`--drop in_backbone`, results in `results/no_backbone/`). In a first run on the real data with a single hyperparameter setting, the test RMSE of M1 XGBoost rose only from 0.396 to 0.408 (M0: 0.438), and the share of `in_backbone` in the SHAP importance of M1 was about 10% (fourth after the two populations and distance). Most of the network gain thus remains without it, carried by PageRank, out-strength and cosine similarity. *[Update with the final tuned run.]*
+
 **Gravity baseline.** Zero flows make log-linear OLS biased, so the baseline is a Poisson pseudo-maximum-likelihood (PPML) model (Santos Silva & Tenreyro, 2006), fitted as a Poisson GLM in statsmodels. It is cross-checked against the gravity model in Section 5.
 
 **Hyperparameter tuning**
@@ -117,6 +119,7 @@ Figure X. SHAP summary plots for the M1 and M3 XGBoost models (test 2024–25).
 - [ ] Is the gain of M1 over M0 meaningful? Which network features stand out (PageRank, backbone membership, cosine similarity)?
 - [ ] Do errors grow in the 2024 test year (*t*−1 = 2023)? Link this to the error analysis in Section 7.
 - [ ] Do training with and without 2020 (sensitivity analysis) give similar results?
+- [ ] Does M1 keep its gain over M0 without `in_backbone`? Report both rows in the ablation table.
 - [ ] Betweenness is 0 for most provinces, so its importance may be low.
 
 ## 6.7 Limitations

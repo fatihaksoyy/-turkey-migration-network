@@ -9,6 +9,13 @@ Time splits (proposal document + plan v3)
   2023  : predicted by the refit model, the "no-earthquake"
           expectation for C5                                (split = "shock2023")
   --include-2020 trains on 2020 like a normal year (sensitivity analysis).
+  --drop COL ... removes features from every model (sensitivity analysis).
+    in_backbone is 1 when the t-1 flow is large relative to the province's
+    other flows, so it carries part of the lagged flow into M1/M4. The run
+    without it shows how much of the network gain is really past flow:
+      python src/models.py --models M1 M4 --drop in_backbone \
+                           --out-dir results/no_backbone --fig-dir figures/no_backbone
+    Write it to its own folder; predictions.csv keeps the model ids M1/M4.
 
 Models (features.FEATURE_SETS)
   naive : y_hat = log1p(w_{t-1})
@@ -49,6 +56,16 @@ from sklearn.metrics import r2_score
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from features import FEATURE_SETS, KEY, TARGET  # noqa: E402
+
+
+def drop_features(drop):
+    """Remove columns from every feature set (in place; --drop)."""
+    known = {c for cols in FEATURE_SETS.values() for c in cols}
+    unknown = set(drop) - known
+    if unknown:
+        raise SystemExit(f"--drop: unknown features {sorted(unknown)}")
+    for m, cols in FEATURE_SETS.items():
+        FEATURE_SETS[m] = [c for c in cols if c not in drop]
 
 VAL_YEARS = [2021, 2022]
 TEST_YEARS = [2024, 2025]
@@ -295,7 +312,12 @@ def main():
     ap.add_argument("--no-shap", action="store_true")
     ap.add_argument("--include-2020", action="store_true",
                     help="sensitivity analysis: train on 2020 like a normal year")
+    ap.add_argument("--drop", nargs="+", default=[], metavar="COL",
+                    help="sensitivity analysis: remove these features, e.g. in_backbone")
     args = ap.parse_args()
+    if args.drop:
+        drop_features(args.drop)
+        print(f"dropped features: {args.drop}")
     args.out_dir.mkdir(parents=True, exist_ok=True)
     args.fig_dir.mkdir(parents=True, exist_ok=True)
 
@@ -330,7 +352,8 @@ def main():
             for (m, a, s), g in pred.groupby(["model_id", "algo", "split"], sort=False)]
     abl = pd.DataFrame(rows)
     abl.to_csv(args.out_dir / "ablation.csv", index=False, float_format="%.4f")
-    (args.out_dir / "best_params.json").write_text(json.dumps(params, indent=2))
+    (args.out_dir / "best_params.json").write_text(
+        json.dumps({**params, "_dropped_features": args.drop}, indent=2))
 
     show = abl[abl["split"].isin(["val", "test"])].pivot_table(
         index=["model_id", "algo"], columns="split", values=["rmse_log", "r2_log", "cpc", "total_ratio"])

@@ -10,8 +10,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from features import FEATURE_SETS, build_table, check_no_leakage  # noqa: E402
-from models import (add_flow, cpc, evaluate, frame, smearing_factors,  # noqa: E402
-                    split_frames)
+from models import (add_flow, cpc, drop_features, evaluate, frame,  # noqa: E402
+                    smearing_factors, split_frames)
 
 
 def tiny():
@@ -118,6 +118,23 @@ def test_r2_and_shock_splits():
     f = frame("naive", "naive", late, late["lag1_log"])
     assert list(f.split) == ["shock2023", "test", "test"]
     assert list(frame("naive", "naive", early, early["lag1_log"]).split) == ["shock2020"]
+
+
+def test_drop_features_removes_column_everywhere():
+    saved = {m: list(c) for m, c in FEATURE_SETS.items()}
+    try:
+        drop_features(["in_backbone"])
+        assert all("in_backbone" not in c for c in FEATURE_SETS.values())
+        assert FEATURE_SETS["M0"] == saved["M0"]                       # gravity untouched
+        assert len(FEATURE_SETS["M1"]) == len(saved["M1"]) - 1
+        try:
+            drop_features(["not_a_feature"])
+            assert False, "unknown feature accepted"
+        except SystemExit:
+            pass
+    finally:
+        FEATURE_SETS.clear()
+        FEATURE_SETS.update(saved)
 
 
 if __name__ == "__main__":
