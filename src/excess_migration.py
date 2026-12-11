@@ -237,6 +237,7 @@ def plot_quake_provinces(prov, model, path, note):
 
 # ------------------------------------------------------------------ main ---
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows console: Turkish letters and rho
     ap = argparse.ArgumentParser()
     ap.add_argument("--predictions", default=ROOT / "results" / "predictions.csv", type=Path)
     ap.add_argument("--provinces", default=ROOT / "data" / "provinces.csv", type=Path)

@@ -41,6 +41,7 @@ Usage:
   python src/error_analysis.py            # real files
 """
 import argparse
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -279,6 +280,7 @@ def plot_return_by_province(ret: pd.DataFrame, path: Path, models=("M1", "M3"), 
 
 # ------------------------------------------------------------------ main ---
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows console: Turkish letters
     ap = argparse.ArgumentParser()
     ap.add_argument("--predictions", default=ROOT / "results" / "predictions.csv", type=Path)
     ap.add_argument("--provinces", default=ROOT / "data" / "provinces.csv", type=Path)
