@@ -198,7 +198,7 @@ CODE_TO_NAME = {c: n for c, n, *_ in _PROVINCES}
 IGNORABLE = {
     "", "nan", "toplam", "total", "geneltoplam", "turkiye", "turkey", "yurtdisi",
     "bilinmeyen", "diger", "il", "iller", "province", "provinces", "satirlar", "sutunlar",
-    "yabanciulke", "duzey", "yil",
+    "yabanciulke", "duzey", "yil", "ilplakano", "iladi",
 }
 
 
@@ -215,6 +215,8 @@ def match_province(label) -> int | None:
     m = re.search(r"\((\d{1,2})\)", s)  # yalnızca ad tanınmazsa parantez içindeki kod
     if m and 1 <= int(m.group(1)) <= 81:
         return int(m.group(1))
+    if "(" in s:  # KGM: 'KOCAELİ (İZMİT)' -> parantezden önceki ad
+        return _NAME_TO_CODE.get(norm(s.split("(", 1)[0]))
     return None
 
 
