@@ -38,8 +38,9 @@ story = [
       "of the people who left after the earthquake started to return."),
     P("However, not all of the 2023 loss can be attributed to the earthquake. The earthquake provinces "
       "were already losing population through migration before 2023. In our data, they lost on average "
-      "about 59,000 people per year through net migration in 2008–2022, and about 70,000 in 2022. "
-      "The 2023 loss is about five times this yearly average. "
+      "about 63,000 people per year through net migration in 2008–2019 and 2021–2022 (2020, the "
+      "pandemic year, is left out), and about 70,000 in 2022. "
+      "The 2023 loss is about 4.7 times this yearly average. "
       "To measure the effect of the earthquake, we therefore need to ask: how much migration would we "
       "have expected from these provinces if the earthquake had not happened?"),
     P("<b>Problem.</b> Classical network measures (centrality, communities, density) can describe the "
