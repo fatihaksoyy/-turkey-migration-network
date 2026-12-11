@@ -1,0 +1,59 @@
+{
+  "M0_xgb": {
+    "max_depth": 8,
+    "learning_rate": 0.05,
+    "n_estimators": 1034
+  },
+  "M0_rf": {
+    "n_estimators": 300,
+    "min_samples_leaf": 2,
+    "max_features": 0.6,
+    "max_samples": 0.5
+  },
+  "M0_ppml": {},
+  "M1_xgb": {
+    "max_depth": 8,
+    "learning_rate": 0.05,
+    "n_estimators": 819
+  },
+  "M1_rf": {
+    "n_estimators": 300,
+    "min_samples_leaf": 2,
+    "max_features": 0.6,
+    "max_samples": 0.5
+  },
+  "M2_xgb": {
+    "max_depth": 4,
+    "learning_rate": 0.05,
+    "n_estimators": 108
+  },
+  "M2_rf": {
+    "n_estimators": 300,
+    "min_samples_leaf": 10,
+    "max_features": 0.33,
+    "max_samples": 0.5
+  },
+  "M3_xgb": {
+    "max_depth": 6,
+    "learning_rate": 0.1,
+    "n_estimators": 82
+  },
+  "M3_rf": {
+    "n_estimators": 300,
+    "min_samples_leaf": 2,
+    "max_features": 0.33,
+    "max_samples": 0.5
+  },
+  "M4_xgb": {
+    "max_depth": 8,
+    "learning_rate": 0.05,
+    "n_estimators": 423
+  },
+  "M4_rf": {
+    "n_estimators": 300,
+    "min_samples_leaf": 10,
+    "max_features": 0.6,
+    "max_samples": 0.5
+  },
+  "_dropped_features": []
+}

@@ -1,0 +1,13 @@
+model_id,algo,smearing
+M0,ppml,1.0000
+M0,rf,1.0889
+M0,xgb,1.0274
+M1,rf,1.0948
+M1,xgb,1.0753
+M2,rf,1.1163
+M2,xgb,1.1365
+M3,rf,1.0952
+M3,xgb,1.0962
+M4,rf,1.0864
+M4,xgb,1.0882
+naive,naive,1.0000

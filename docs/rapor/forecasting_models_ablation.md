@@ -24,7 +24,7 @@ Each row is a year *t* and an ordered pair of provinces (*i* → *j*). With 81 p
 
 Section 4 explains which graph each network metric is computed on. Strength and PageRank use the full weighted network; path-based metrics use the disparity filter backbone.
 
-**Relative GDP per capita.** Provincial GDP per capita is published in current TL, so inflation alone multiplies it several times over the study period (Adana: 59,850 TL in 2021, 488,175 TL in 2025). Tree models cannot extrapolate beyond the values seen in training, so with the raw value every test-year province would look richer than any training-year province. We therefore use the log ratio of a province's GDP per capita to the population-weighted Turkey average of the same year. On the real data this lowered the test RMSE (log scale) of the gravity-only XGBoost model (M0) from 0.515 to 0.438 and that of PPML from 0.687 to 0.651.
+**Relative GDP per capita.** Provincial GDP per capita is published in current TL, so inflation alone multiplies it several times over the study period (Adana: 59,850 TL in 2021, 488,175 TL in 2025). Tree models cannot extrapolate beyond the values seen in training, so with the raw value every test-year province would look richer than any training-year province. We therefore use the log ratio of a province's GDP per capita to the population-weighted Turkey average of the same year. On the real data (comparison run with a single hyperparameter setting) this lowered the test RMSE (log scale) of the gravity-only XGBoost model (M0) from 0.515 to 0.438 and that of PPML from 0.687 to 0.651.
 
 **Unemployment.** TÜİK's regional unemployment series starts in 2014 and is available at province level only for 2022–2025. We use the NUTS-2 value for every year (each province takes the value of its region). The years 2008–2013 have no data and were filled with the 2014 value in `nodes.csv`; we set them back to missing and add a flag (`unemp_missing`). XGBoost handles missing values directly, while RF and PPML use the training median, and the flag lets them tell the imputed years apart.
 
@@ -68,7 +68,7 @@ For both shock years the model produces an "expected" flow based on the patterns
 - M4 vs naive: can the network structure explain how flows change?
 - M3 vs M2: once past flows are included, does the network still add anything? This is exactly the comparison the instructor's advice is about.
 
-**Backbone membership and the past flow.** M1 and M4 contain no lagged flow, but the pair feature `in_backbone` comes close to one: a link stays in the *t*−1 backbone when its flow is large relative to the province's other flows. If M1 beats M0 mainly through this feature, the gain is really a past-flow effect. We therefore also run M1 and M4 without `in_backbone` (`--drop in_backbone`, results in `results/no_backbone/`). In a first run on the real data with a single hyperparameter setting, the test RMSE of M1 XGBoost rose only from 0.396 to 0.408 (M0: 0.438), and the share of `in_backbone` in the SHAP importance of M1 was about 10% (fourth after the two populations and distance). Most of the network gain thus remains without it, carried by PageRank, out-strength and cosine similarity. *[Update with the final tuned run.]*
+**Backbone membership and the past flow.** M1 and M4 contain no lagged flow, but the pair feature `in_backbone` comes close to one: a link stays in the *t*−1 backbone when its flow is large relative to the province's other flows. If M1 beats M0 mainly through this feature, the gain is really a past-flow effect. We therefore also run M1 and M4 without `in_backbone` (`--drop in_backbone`, results in `results/no_backbone/`). In the tuned run on the real data, the test RMSE of M1 XGBoost rose from 0.374 to 0.385 without it (M0: 0.421), and M4 XGBoost even improved slightly (0.445 → 0.427). `in_backbone` takes about 12% of the SHAP importance of M1 (fourth, after the two populations and distance); without it, out-strength, cosine similarity and PageRank take its place. Most of the network gain over the gravity model thus remains, so it is not merely a hidden past-flow effect.
 
 **Gravity baseline.** Zero flows make log-linear OLS biased, so the baseline is a Poisson pseudo-maximum-likelihood (PPML) model (Santos Silva & Tenreyro, 2006), fitted as a Poisson GLM in statsmodels. It is cross-checked against the gravity model in Section 5.
 
@@ -97,19 +97,24 @@ Raw-scale metrics (CPC, MAE on the largest 5%, total ratio) are computed with th
 
 ## 6.6 Results
 
-*[To be filled in with the real data: ablation table (test 2024–25), validation scores, SHAP plots.]*
+*[Real data, tuned run of 11 Dec 2026. The Leiden community feature (`same_comm_leiden`) is still empty; the table will be updated once `communities.csv` arrives. Validation scores are in `results/ablation.csv`.]*
 
 Table X. Ablation results (test, 2024–2025)
 
 | Model | Algorithm | RMSE (log) | MAE (log) | R² (log) | CPC | Spearman ρ | MAE, largest 5% |
 |---|---|---|---|---|---|---|---|
-| Naive | – | [..] | [..] | [..] | [..] | [..] | [..] |
-| M0 | PPML | [..] | | | | | |
-| M0 | XGBoost | [..] | | | | | |
-| M1 | XGBoost | [..] | | | | | |
-| M2 | XGBoost | [..] | | | | | |
-| M3 | XGBoost | [..] | | | | | |
-| M4 | XGBoost | [..] | | | | | |
+| Naive | – | 0.393 | 0.280 | 0.916 | 0.876 | 0.960 | 999 |
+| M0 | PPML | 0.651 | 0.533 | 0.769 | 0.755 | 0.894 | 1,935 |
+| M0 | XGBoost | 0.421 | 0.326 | 0.903 | 0.862 | 0.944 | 918 |
+| M0 | RF | 0.396 | 0.302 | 0.914 | 0.875 | 0.948 | 804 |
+| M1 | XGBoost | 0.374 | 0.291 | 0.923 | 0.878 | 0.961 | 808 |
+| M1 | RF | 0.374 | 0.287 | 0.923 | 0.879 | 0.955 | 777 |
+| M2 | XGBoost | 0.379 | 0.297 | 0.922 | 0.838 | 0.975 | 1,197 |
+| M2 | RF | 0.341 | 0.266 | 0.936 | 0.857 | 0.976 | 1,101 |
+| M3 | XGBoost | 0.355 | 0.279 | 0.931 | 0.861 | 0.977 | 1,005 |
+| M3 | RF | 0.335 | 0.260 | 0.939 | 0.868 | 0.977 | 1,012 |
+| M4 | XGBoost | 0.445 | 0.334 | 0.892 | 0.819 | 0.965 | 1,562 |
+| M4 | RF | 0.484 | 0.361 | 0.872 | 0.793 | 0.963 | 1,901 |
 
 Figure X. SHAP summary plots for the M1 and M3 XGBoost models (test 2024–25).
 

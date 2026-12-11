@@ -1,0 +1,6 @@
+model_id,algo,smearing
+M1,rf,1.1010
+M1,xgb,1.0974
+M4,rf,1.0807
+M4,xgb,1.0818
+naive,naive,1.0000

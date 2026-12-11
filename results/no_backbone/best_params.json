@@ -1,0 +1,27 @@
+{
+  "M1_xgb": {
+    "max_depth": 8,
+    "learning_rate": 0.05,
+    "n_estimators": 1252
+  },
+  "M1_rf": {
+    "n_estimators": 300,
+    "min_samples_leaf": 2,
+    "max_features": 0.6,
+    "max_samples": 0.5
+  },
+  "M4_xgb": {
+    "max_depth": 4,
+    "learning_rate": 0.05,
+    "n_estimators": 943
+  },
+  "M4_rf": {
+    "n_estimators": 300,
+    "min_samples_leaf": 2,
+    "max_features": 0.6,
+    "max_samples": 0.5
+  },
+  "_dropped_features": [
+    "in_backbone"
+  ]
+}
