@@ -84,6 +84,22 @@ def parse_panel(raw: pd.DataFrame, level: str) -> pd.DataFrame:
                     recs.append((y, k, _num(row.iat[c])))
             return pd.DataFrame(recs, columns=["year", "key", "value"])
 
+    # Devrik geniş düzen (MEDAS'ta Düzey sütunda): bir satırda en az 3 bölge etiketi,
+    # altındaki satırlarda etiketlerin solunda bir yıl hücresi
+    for r in range(min(40, len(raw))):
+        kcols = {c: _key(v, level) for c, v in enumerate(raw.iloc[r]) if _key(v, level) is not None}
+        if len(kcols) >= 3:
+            first = min(kcols)
+            recs = []
+            for rr in range(r + 1, len(raw)):
+                row = raw.iloc[rr]
+                y = next((_pure_year(v) for v in list(row)[:first] if _pure_year(v)), None)
+                if y is None:
+                    continue
+                for c, k in kcols.items():
+                    recs.append((y, k, _num(row.iat[c])))
+            return pd.DataFrame(recs, columns=["year", "key", "value"])
+
     # Uzun düzen: yıl sütunu (ileri doldurulur) + bölge etiketi + değer (etiketin sağındaki son sayı)
     recs, year = [], None
     for r in range(len(raw)):

@@ -34,10 +34,14 @@ Ortak kurallar:
   (Bingöl, Kayseri, Mardin, Niğde, Tunceli, Batman) = **17 il** (duyarlılık analizi için üst küme).
 
 ### nodes.csv
-- `population`: yıl sonu ADNKS nüfusu. `gdp_pc`: kişi başı il GSYH (TL, cari). Son yayımlanan yıl 2024;
-  2025 için 2024 değeri taşınır ve `gdp_imputed = 1` yapılır. Modelde GSYH zaten 1 yıl gecikmeli kullanılır.
-- `unemployment`: işsizlik oranı (%). Eski yıllarda yalnızca NUTS-2 düzeyinde var; o yıllarda il, kendi
-  NUTS-2 bölgesinin değerini alır.
+- `population`: yıl sonu ADNKS nüfusu. `gdp_pc`: kişi başı il GSYH (TL, cari fiyatlarla, 2009 bazlı seri).
+  MEDAS'ta 2025 dahil yayımlanmış; bir yıl eksik kalırsa son yılın değeri taşınır ve `gdp_imputed = 1` olur.
+  Cari TL olduğu için 2021 sonrası enflasyonla hızla büyür (Adana: 2021'de 59.850, 2025'te 488.175).
+  Modelde log alınıp yıl sabit etkisiyle ya da yıl içi göreli değer (il / Türkiye ortalaması) olarak kullanılmalı.
+- `unemployment`: işsizlik oranı (%, 15+ yaş). TÜİK'in bölgesel serisi 2014'te başlıyor ve yalnızca 2022–2025
+  il düzeyinde var; tutarlılık için her yıl NUTS-2 değeri kullanılır (il, kendi bölgesinin değerini alır).
+  **2008–2013 için veri yok, 2014 değeri geriye taşındı**; bu yıllarda işsizlik sabit sayılmalı ya da
+  modelden çıkarılmalı.
 
 ### distances.csv
 - KGM il merkezleri arası karayolu mesafesi (km), simetrik. KGM tablosu alınamazsa yedek olarak il merkezi
@@ -75,7 +79,8 @@ pip install -r requirements.txt
 python src/make_provinces.py                              # provinces.csv
 python src/clean_edges.py "data/raw/medas/*"              # edges.csv  (A2)
 python src/build_distances.py --kgm data/raw/kgm/ilmesafe.xlsx   # distances.csv (A4)
-python src/build_nodes.py --population ... --gdp ... --unemployment ...  # nodes.csv (A3)
+python src/build_nodes.py --population data/raw/nodes/population_2008_2025.xls \
+    --gdp data/raw/nodes/gdp_pc_2007_2025.xls --unemployment data/raw/nodes/unemployment_nuts2_2014_2025.xls  # nodes.csv (A3)
 python src/qc.py                                          # data/qc_report.md (A5)
 python tests/test_pipeline.py                             # betik testleri
 ```
@@ -83,6 +88,6 @@ python tests/test_pipeline.py                             # betik testleri
 görürse durur ve listeyi yazar; gerekirse `src/common.py` içindeki `_ALIASES` tablosuna eklenir.
 
 ## Teyit bekleyenler
-- [ ] MEDAS dışa aktarım düzeni (ilk test indirmesinden sonra `clean_edges.py` gerçek dosyada denenecek)
-- [ ] TÜİK yıllık toplamları (`src/qc.py` → `TUIK_TOTALS`; 2023–2025 rakamları basından alındı)
+- [x] MEDAS dışa aktarım düzeni (göç, nüfus, GSYH, işsizlik gerçek dosyalarda denendi)
+- [x] TÜİK yıllık toplamları 2021–2025 (MEDAS verisiyle birebir tutuyor)
 - [ ] Gürsoy & Badur 2008–2020 CSV'si ile çapraz kontrol (`qc.py --reference`)

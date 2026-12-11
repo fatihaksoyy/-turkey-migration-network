@@ -189,6 +189,25 @@ def test_nodes(tmp_path: Path) -> None:
     print("✓ nodes.csv: uzun/geniş düzen, NUTS-2 işsizlik, 2025 GSYH taşıma doğru")
 
 
+def test_medas_transposed() -> None:
+    """Gerçek MEDAS GSYH/işsizlik çıktısı: iller başlık satırında, yıllar satırlarda."""
+    from build_nodes import parse_panel
+    head = [None, None, None] + [f"{CODE_TO_NAME[c]}-{c}" for c in CODES]
+    rows = [[None, None, None, "Sütunlar"] + [None] * 80, ["Satırlar", None, None] + head[3:],
+            [None] * 84, [None] * 84]
+    for i, y in enumerate([2023.0, 2024.0]):
+        rows.append(["Kişi Başına GSYH" if i == 0 else None, "TL ve Cari Fiyatlarla" if i == 0 else None, y]
+                    + [1000 * c + int(y) for c in CODES])
+    df = parse_panel(pd.DataFrame(rows), "province")
+    assert len(df) == 2 * 81 and set(df.year) == {2023, 2024}
+    assert (df.value == 1000 * df.key + df.year).all()
+    une = pd.DataFrame([[None, None, None, "Adana, Mersin-TR62", "Ankara-TR51", "İstanbul-TR10"],
+                        ["İşsizlik Oranı (%)", "1. (15+)", 2014.0, 10.7, 11.5, 12.0]])
+    u = parse_panel(une, "nuts2")
+    assert dict(zip(u.key, u.value)) == {"TR62": 10.7, "TR51": 11.5, "TR10": 12.0}
+    print("✓ MEDAS devrik düzen (il/bölge sütunda, yıl satırda) doğru okunuyor")
+
+
 if __name__ == "__main__":
     test_names()
     with tempfile.TemporaryDirectory() as d:
@@ -196,4 +215,5 @@ if __name__ == "__main__":
         test_medas_layout(Path(d))
         test_distances(Path(d))
         test_nodes(Path(d))
+    test_medas_transposed()
     print("\nTüm testler geçti.")
