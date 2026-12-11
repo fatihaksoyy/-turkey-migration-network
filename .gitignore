@@ -6,3 +6,5 @@ data/fake/
 features/fake/
 results/fake*/
 figures/fake/
+# gerçek veriden features.py ile birkaç saniyede yeniden üretilir (~28 MB)
+features/ml_table.csv
